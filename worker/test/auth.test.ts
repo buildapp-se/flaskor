@@ -147,6 +147,28 @@ describe('import och export', () => {
     const tooMany = Array.from({ length: 41 }, (_, i) => ({ kind: 'wine', name: `Vin ${i}` }))
     expect((await a('POST', '/api/drinks/import', { drinks: tooMany })).status).toBe(400)
   })
+
+  // BACKLOG §Gästläge och export P3: en flaska med 40 eller fler avsmakningar nekades (en D1-fråga per avsmakning).
+  // Nu går avsmakningarna in flera per fråga, och varje hamnar på sin egen flaska också över satsgränsen.
+  it('en flaska med hundratals avsmakningar kommer in hel, och varje avsmakning på rätt flaska', async () => {
+    const a = await asUser()
+    const log = (n: number, note: string) => Array.from({ length: n }, (_, i) => ({ drunk_on: `2026-01-${String((i % 28) + 1).padStart(2, '0')}`, rating: (i % 5) + 1, note: `${note} ${i}` }))
+    const written = () => env.DB.prepare("SELECT COALESCE(SUM(CAST(value AS INTEGER)), 0) AS n FROM sb_meta WHERE key LIKE 'write:%'").first<number>('n')
+    const before = (await written()) ?? 0
+    const res = await a('POST', '/api/drinks/import', { drinks: [{ kind: 'beer', name: 'Husets lager', owned: true, count: 1, tastings: log(330, 'lager') }, { kind: 'wine', name: 'Barolo', tastings: log(33, 'barolo') }, { kind: 'wine', name: 'Olog' }] })
+    expect(res.status, await res.clone().text()).toBe(200)
+    const data = await (await a('GET', '/api/export')).json<{ drinks: Array<{ id: number; name: string; tasting_count: number }>; tastings: Array<{ drink_id: number; note: string; rating: number; drunk_on: string }> }>()
+    expect(data.drinks.map((d) => [d.name, d.tasting_count])).toEqual([['Husets lager', 330], ['Barolo', 33], ['Olog', 0]])
+    const of = (name: string) => data.tastings.filter((t) => t.drink_id === data.drinks.find((d) => d.name === name)!.id)
+    expect(of('Husets lager').every((t) => t.note.startsWith('lager '))).toBe(true)
+    expect(of('Barolo').map((t) => t.note).sort()).toEqual(log(33, 'barolo').map((t) => t.note).sort())
+    expect(of('Barolo').find((t) => t.note === 'barolo 7')).toMatchObject({ rating: 3, drunk_on: '2026-01-08' })
+    // Dagstaket räknar skrivna rader (366 här), inte anrop: annars skriver 50 anrop om dagen halva D1-kvoten.
+    expect(((await written()) ?? 0) - before).toBe(366)
+    // 1 flaska plus 39 satser om 25 är taket; en avsmakning till nekas och skriver ingenting.
+    expect((await a('POST', '/api/drinks/import', { drinks: [{ kind: 'beer', name: 'För mycket', tastings: log(976, 'x').map(({ drunk_on }) => ({ drunk_on })) }] })).status).toBe(400)
+    expect((await (await a('GET', '/api/drinks')).json<{ drinks: unknown[] }>()).drinks).toHaveLength(3)
+  })
 })
 
 describe('hushåll', () => {

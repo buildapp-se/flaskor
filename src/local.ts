@@ -1,5 +1,5 @@
 import { FatalError, NotFoundError } from '../shared/errors.ts'
-import { IMPORT_WEIGHT_MAX, type Drink, type DrinkInput, type DrinkPatch, type ExportData, type ImportItem, type Kind, type Tasting, type TastingInput } from '../shared/types.ts'
+import { IMPORT_ROW_TASTINGS_MAX, IMPORT_WEIGHT_MAX, importWeight, type Drink, type DrinkInput, type DrinkPatch, type ExportData, type ImportItem, type Kind, type Tasting, type TastingInput } from '../shared/types.ts'
 import { api } from './api.ts'
 
 // Gästläget (2026-09-15): allt man gör utan konto sparas här, i webbläsarens localStorage. Samma form som servern
@@ -157,8 +157,20 @@ const THROTTLE_RETRIES = 3
 
 const encoder = new TextEncoder()
 /** Radens storlek i anropets kropp, med kommat efter. Byte, inte tecken: å, ä och ö väger två. */
-function bytes(item: ImportItem): number {
+function bytes(item: unknown): number {
   return encoder.encode(JSON.stringify(item)).length + 1
+}
+
+/**
+ * Raden med så mycket av loggen som ett import-anrop rymmer: IMPORT_ROW_TASTINGS_MAX avsmakningar och
+ * IMPORT_BYTES_MAX byte. De första behålls. En logg som ryms kommer tillbaka orörd.
+ */
+function fitTastings<T extends ImportItem>(item: T): T {
+  const all = item.tastings ?? []
+  let size = bytes({ ...item, tastings: [] })
+  let n = 0
+  while (n < all.length && n < IMPORT_ROW_TASTINGS_MAX && (size += bytes(all[n])) <= IMPORT_BYTES_MAX) n++
+  return n === all.length ? item : { ...item, tastings: all.slice(0, n) }
 }
 
 /** En rad i filen ryms inte i ett anrop till kontot. Kastas innan något skickats. */
@@ -185,8 +197,9 @@ export class ImportAbortedError extends FatalError {
  */
 export async function importItems(items: ImportItem[], guest: boolean, wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<number> {
   if (!guest) {
-    // ponytail: routen svarar inte med id:n, så avsmakningar över en bit kan inte skickas efteråt. Hellre nej än en tyst kapning.
-    if (items.some((i) => (i.tastings?.length ?? 0) >= IMPORT_WEIGHT_MAX || bytes(i) > IMPORT_BYTES_MAX)) throw new ImportTooLargeError('a row does not fit in one import call')
+    // ponytail: routen svarar inte med id:n, så en logg över ett anrop (IMPORT_ROW_TASTINGS_MAX avsmakningar eller
+    // IMPORT_BYTES_MAX byte) kan inte skickas efteråt. Hellre nej än en tyst kapning.
+    if (items.some((i) => fitTastings(i) !== i || bytes(i) > IMPORT_BYTES_MAX)) throw new ImportTooLargeError('a row does not fit in one import call')
     let sent = 0
     for (const chunk of chunkImport(items)) {
       for (let attempt = 0; ; attempt++) {
@@ -220,37 +233,35 @@ export async function importItems(items: ImportItem[], guest: boolean, wait: (ms
 /**
  * Raderna som importItems tar dem, med loggen, så Ångra efter en massborttagning ger tillbaka allt (scenariojakten
  * 2026-11-25: förut kom raderna tillbaka utan avsmakningar). Läses före borttagningen, loggen tas bort med raden.
- * Mot kontot kapas loggen till det ett importanrop rymmer, annars nekar importItems hela ångringen.
+ * Mot kontot kapas loggen till det ett importanrop rymmer (fitTastings), annars nekar importItems hela ångringen.
  */
 export async function restorable(rows: Drink[], backend: Backend): Promise<ImportItem[]> {
-  const cap = backend === localBackend ? Infinity : IMPORT_WEIGHT_MAX - 1
+  const fit = backend === localBackend ? (item: ImportItem) => item : fitTastings
   return Promise.all(
-    rows.map(async ({ id, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count, ...input }) => ({
-      ...input,
-      tastings: tasting_count > 0 ? (await backend.listTastings(id)).slice(0, cap).map(({ drunk_on, rating, note }) => ({ drunk_on, rating, note })) : [],
-    })),
+    rows.map(async ({ id, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count, ...input }) =>
+      fit({
+        ...input,
+        tastings: tasting_count > 0 ? (await backend.listTastings(id)).map(({ drunk_on, rating, note }) => ({ drunk_on, rating, note })) : [],
+      }),
+    ),
   )
 }
 
-/** Delar raderna i bitar där rader plus avsmakningar ryms i IMPORT_WEIGHT_MAX och kroppen i IMPORT_BYTES_MAX. Ordningen behålls. */
+/** Delar raderna i bitar som kostar högst IMPORT_WEIGHT_MAX D1-frågor (importWeight) och ryms i IMPORT_BYTES_MAX. Ordningen behålls. */
 export function chunkImport<T extends ImportItem>(items: T[]): T[][] {
   const chunks: T[][] = []
   let chunk: T[] = []
-  let weight = 0
   let size = 0
   for (const item of items) {
-    // ponytail: en enda rad med fler än 39 avsmakningar skickas med de första 39 (gästuppladdningen; importItems nekar den i stället).
-    const trimmed = { ...item, tastings: (item.tastings ?? []).slice(0, IMPORT_WEIGHT_MAX - 1) }
-    const w = 1 + trimmed.tastings.length
+    // ponytail: en enda rad vars logg inte ryms i ett anrop skickas med det som ryms (gästuppladdningen; importItems nekar den i stället).
+    const trimmed = fitTastings(item)
     const b = bytes(trimmed)
-    if ((weight + w > IMPORT_WEIGHT_MAX || size + b > IMPORT_BYTES_MAX) && chunk.length > 0) {
+    if ((importWeight([...chunk, trimmed]) > IMPORT_WEIGHT_MAX || size + b > IMPORT_BYTES_MAX) && chunk.length > 0) {
       chunks.push(chunk)
       chunk = []
-      weight = 0
       size = 0
     }
     chunk.push(trimmed)
-    weight += w
     size += b
   }
   if (chunk.length > 0) chunks.push(chunk)

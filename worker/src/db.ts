@@ -1,6 +1,6 @@
 import { FatalError, NotFoundError } from '../../shared/errors.ts'
 import { sanitize, sanitizeTasting } from '../../shared/sanitize.ts'
-import { IMPORT_WEIGHT_MAX, type Drink, type DrinkPatch, type ExportData, type Tasting, type TastingInput } from '../../shared/types.ts'
+import { IMPORT_TASTINGS_PER_QUERY, IMPORT_WEIGHT_MAX, importWeight, type Drink, type DrinkPatch, type ExportData, type Tasting, type TastingInput } from '../../shared/types.ts'
 
 type Derived = 'last_drunk_on' | 'last_rating' | 'tasting_count'
 // Aggregaten kommer bara med i listan; en enskild rad läses med SELECT * och saknar dem.
@@ -73,9 +73,11 @@ export async function insertDrink(db: D1Database, household: number, input: Drin
 
 /**
  * En gästs lokala flaskor in i hushållet (2026-09-15). Allt kontrolleras innan något skrivs, så en trasig rad inte
- * lämnar halva bitar. Två batchar: raderna, sedan avsmakningarna mot de nya id:na. Ger antalet sparade rader.
+ * lämnar halva bitar. Två batchar: raderna, sedan avsmakningarna mot de nya id:na, IMPORT_TASTINGS_PER_QUERY per
+ * fråga så en flaska med hundratals avsmakningar ryms i ett anrop (förut en fråga var, och 40 eller fler nekades).
+ * `charge` får antalet rader som ska skrivas, efter kontrollen och före skrivningen. Ger antalet sparade flaskor.
  */
-export async function importDrinks(db: D1Database, household: number, body: unknown): Promise<number> {
+export async function importDrinks(db: D1Database, household: number, body: unknown, charge: (rows: number) => Promise<void> = async () => undefined): Promise<number> {
   const items = typeof body === 'object' && body !== null ? (body as { drinks?: unknown }).drinks : undefined
   if (!Array.isArray(items) || items.length === 0) throw new FatalError('drinks must be a non-empty array')
   const parsed = items.map((item) => {
@@ -83,15 +85,20 @@ export async function importDrinks(db: D1Database, household: number, body: unkn
     if (tastings !== undefined && !Array.isArray(tastings)) throw new FatalError('tastings must be an array')
     return { input: sanitize(item), tastings: (tastings ?? []).map(sanitizeTasting) }
   })
-  const weight = parsed.reduce((n, p) => n + 1 + p.tastings.length, 0)
-  if (weight > IMPORT_WEIGHT_MAX) throw new FatalError(`at most ${IMPORT_WEIGHT_MAX} drinks and tastings per call`)
+  if (importWeight(parsed) > IMPORT_WEIGHT_MAX) throw new FatalError(`at most ${IMPORT_WEIGHT_MAX} drinks plus batches of ${IMPORT_TASTINGS_PER_QUERY} tastings per call`)
   await assertRoom(db, household, parsed.length)
+  await charge(parsed.reduce((n, p) => n + 1 + p.tastings.length, 0))
   const inserted = await db.batch<Row>(parsed.map((p) => insertStatement(db, household, p.input)))
-  const tastingStatements = parsed.flatMap((p, i) => {
+  const values = parsed.flatMap((p, i) => {
     const id = inserted[i]?.results[0]?.id
     if (id === undefined) throw new FatalError('insert returned no row', 500)
-    return p.tastings.map((t) => db.prepare('INSERT INTO tasting (drink_id, drunk_on, rating, note) VALUES (?, ?, ?, ?)').bind(id, t.drunk_on, t.rating, t.note))
+    return p.tastings.map((t) => [id, t.drunk_on, t.rating, t.note])
   })
+  const tastingStatements = []
+  for (let i = 0; i < values.length; i += IMPORT_TASTINGS_PER_QUERY) {
+    const rows = values.slice(i, i + IMPORT_TASTINGS_PER_QUERY)
+    tastingStatements.push(db.prepare(`INSERT INTO tasting (drink_id, drunk_on, rating, note) VALUES ${rows.map(() => '(?, ?, ?, ?)').join(', ')}`).bind(...rows.flat()))
+  }
   if (tastingStatements.length > 0) await db.batch(tastingStatements)
   return inserted.length
 }

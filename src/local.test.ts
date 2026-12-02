@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IMPORT_WEIGHT_MAX, type ImportItem } from '../shared/types.ts'
+import { IMPORT_ROW_TASTINGS_MAX, IMPORT_WEIGHT_MAX, importWeight, type ImportItem } from '../shared/types.ts'
 import { api } from './api.ts'
 import { parseExport, toJson } from './export.ts'
 import { FatalError, TransientError } from '../shared/errors.ts'
@@ -7,7 +7,7 @@ import { blankDrink, chunkImport, localBackend, clearLocal, importItems, restora
 
 const { id: _i, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count: _t, ...base } = blankDrink('wine')
 const item = (name: string, tastings = 0): ImportItem => ({ ...base, name, tastings: Array.from({ length: tastings }, () => ({ drunk_on: '2026-09-01', rating: null, note: null })) })
-const weight = (chunk: ImportItem[]) => chunk.reduce((n, i) => n + 1 + (i.tastings?.length ?? 0), 0)
+const weight = importWeight
 
 describe('uppladdningen i bitar (gäst till konto)', () => {
   it('ingen bit väger mer än servern tar emot, och ingen rad tappas eller byter plats', () => {
@@ -16,10 +16,20 @@ describe('uppladdningen i bitar (gäst till konto)', () => {
     expect(chunks.every((c) => weight(c) <= IMPORT_WEIGHT_MAX)).toBe(true)
     expect(chunks.flat().map((i) => i.name)).toEqual(items.map((i) => i.name))
   })
-  it('en rad med för många avsmakningar kapas till en egen bit', () => {
-    const chunks = chunkImport([item('a'), item('loggad', 60), item('b')])
-    expect(chunks.map((c) => c.map((i) => i.name))).toEqual([['a'], ['loggad'], ['b']])
-    expect(chunks[1]![0]!.tastings).toHaveLength(IMPORT_WEIGHT_MAX - 1)
+  // BACKLOG §Gästläge och export P3: gästuppladdningen kapade tyst en logg till 39 avsmakningar.
+  it('en rad med 400 avsmakningar skickas hel', () => {
+    const chunks = chunkImport([item('a'), item('loggad', 400), item('b')])
+    expect(chunks.flat().map((i) => [i.name, i.tastings?.length])).toEqual([['a', 0], ['loggad', 400], ['b', 0]])
+    expect(chunks.every((c) => weight(c) <= IMPORT_WEIGHT_MAX)).toBe(true)
+  })
+  it('en logg som inte ryms i ett anrop kapas till det som ryms, på antal och på byte', () => {
+    const many = chunkImport([item('loggad', IMPORT_ROW_TASTINGS_MAX + 50)])[0]![0]!
+    expect(many.tastings).toHaveLength(IMPORT_ROW_TASTINGS_MAX)
+    const wordy = { ...item('pratig'), tastings: Array.from({ length: 300 }, () => ({ drunk_on: '2026-09-01', rating: null, note: 'å'.repeat(400) })) }
+    const cut = chunkImport([wordy])[0]![0]!
+    expect(cut.tastings!.length).toBeGreaterThan(50)
+    expect(cut.tastings!.length).toBeLessThan(300)
+    expect(new TextEncoder().encode(JSON.stringify({ drinks: [cut] })).length).toBeLessThanOrEqual(65_536)
   })
   // Workern nekar en kropp över 65 536 byte (BODY_MAX): vikten räcker inte när raderna bär lång text.
   it('ingen bit blir större än servern läser, också med långa anteckningar och å, ä, ö', () => {
@@ -63,11 +73,14 @@ describe('localBackend', () => {
     expect(back).toMatchObject({ name: 'Barolo', note: 'köp mer', tasting_count: 2, last_drunk_on: '2026-11-15', last_rating: 5 })
   })
 
-  it('restorable kapar loggen mot kontot till det ett importanrop rymmer, och frågar inte rader utan logg', async () => {
-    const listTastings = vi.fn(async () => Array.from({ length: 50 }, (_, i) => ({ id: i, drink_id: 7, drunk_on: '2026-01-01', rating: null, note: null, created_at: '' })))
+  it('restorable behåller en lång logg mot kontot, kapar bara det ett importanrop inte rymmer, och frågar inte rader utan logg', async () => {
+    const log = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i, drink_id: 7, drunk_on: '2026-01-01', rating: null, note: null, created_at: '' }))
+    const listTastings = vi.fn(async () => log(50))
     const rows = [{ ...blankDrink('wine'), id: 7, name: 'A', tasting_count: 50 }, { ...blankDrink('wine'), id: 8, name: 'B' }]
     const [a, b] = await restorable(rows, { ...localBackend, listTastings })
-    expect(a!.tastings).toHaveLength(IMPORT_WEIGHT_MAX - 1)
+    expect(a!.tastings).toHaveLength(50)
+    const [huge] = await restorable([rows[0]!], { ...localBackend, listTastings: async () => log(IMPORT_ROW_TASTINGS_MAX + 5) })
+    expect(huge!.tastings).toHaveLength(IMPORT_ROW_TASTINGS_MAX)
     expect(b!.tastings).toEqual([])
     expect(listTastings).toHaveBeenCalledTimes(1)
   })
@@ -298,7 +311,7 @@ describe('importItems till ett konto', () => {
     const tastings = [{ id: 1, drink_id: 90, drunk_on: '2026-09-01', rating: 3, note: null, created_at: 'x' }]
     const items = parseExport(toJson({ app: 'flaskor', exported_at: 'x', household: 'H', drinks, tastings }))
     expect(await importItems(items, false)).toBe(90)
-    expect(sent.every((c) => c.reduce((n, i) => n + 1 + (i.tastings?.length ?? 0), 0) <= IMPORT_WEIGHT_MAX)).toBe(true)
+    expect(sent.every((c) => importWeight(c) <= IMPORT_WEIGHT_MAX)).toBe(true)
     expect(sent.flat().map((i) => i.name)).toEqual(drinks.map((d) => d.name))
     expect(sent.flat()[89]).toMatchObject({ owned: true, tastings: [{ drunk_on: '2026-09-01', rating: 3, note: null }] })
     expect(sent.flat()[0]).not.toHaveProperty('id')
@@ -351,11 +364,14 @@ describe('importItems till ett konto: avbrott, tak och för stora rader', () => 
   })
   it('en flaska som inte ryms i ett anrop fäller importen innan något skickats', async () => {
     const spy = vi.spyOn(api, 'importDrinks').mockResolvedValue(1)
-    await expect(importItems([item('a'), item('loggad', IMPORT_WEIGHT_MAX)], false)).rejects.toBeInstanceOf(ImportTooLargeError)
+    await expect(importItems([item('a'), item('loggad', IMPORT_ROW_TASTINGS_MAX + 1)], false)).rejects.toBeInstanceOf(ImportTooLargeError)
     const fat = { ...item('tjock', 30), tastings: Array.from({ length: 30 }, () => ({ drunk_on: '2026-09-01', rating: null, note: 'x'.repeat(3000) })) }
     await expect(importItems([item('a'), fat], false)).rejects.toBeInstanceOf(ImportTooLargeError)
     expect(spy).not.toHaveBeenCalled()
-    expect(await importItems([item('a'), item('loggad', IMPORT_WEIGHT_MAX - 1)], false)).toBe(2)
+    expect(await importItems([item('a'), item('loggad', IMPORT_ROW_TASTINGS_MAX)], false)).toBe(2)
+    // 400 avsmakningar nekades förut (40 eller fler); nu går flaskan fram med hela loggen.
+    expect(await importItems([item('a'), item('husets', 400)], false)).toBe(2)
+    expect(spy.mock.calls.flat(2).find((i) => i.name === 'husets')!.tastings).toHaveLength(400)
   })
   it('standardväntan vid 429 väntar ut pausen innan nästa försök', async () => {
     vi.useFakeTimers()

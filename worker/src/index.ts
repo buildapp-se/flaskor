@@ -144,7 +144,11 @@ async function route(request: Request, env: GateEnv): Promise<unknown> {
   if (method === 'GET' && path === '/api/export') return exportHousehold(env.DB, hh)
   // En gästs lokala flaskor in i kontot (2026-09-15), i bitar om högst 40 rader och avsmakningar per anrop.
   if (method === 'POST' && path === '/api/drinks/import') {
-    return { imported: await importDrinks(env.DB, hh, await readJson(request)) }
+    // Dagstaket räknar skrivna rader: anropet är redan räknat som IMPORT_WEIGHT_MAX ovan, resten läggs på här.
+    const extra = async (rows: number) => {
+      if (who.kind === 'user' && rows > IMPORT_WEIGHT_MAX) await countWrite(env.DB, who.uid, rows - IMPORT_WEIGHT_MAX)
+    }
+    return { imported: await importDrinks(env.DB, hh, await readJson(request), extra) }
   }
   if (method === 'POST' && path === '/api/drinks') {
     return insertDrink(env.DB, hh, await withVivino(sanitize(await readJson(request))))
@@ -273,7 +277,7 @@ export async function countScan(db: D1Database, uid: string, now = new Date(), l
   if (total > limits.total) throw new FatalError('daily scan limit reached, try again tomorrow', 429)
 }
 
-/** Skrivande anrop per konto och dygn. En import räknas som sin största bit, så taket gäller rader och inte bara anrop. */
+/** Skrivande anrop per konto och dygn. En import räknas som IMPORT_WEIGHT_MAX eller sina skrivna rader, det större, så taket gäller rader och inte bara anrop. */
 export const WRITE_DAILY = 2_000
 
 /** Kastar 429 över dagstaket. Kostar själv en skriven rad per anrop; kontona skriver lite, det är missbruket som kostar. */

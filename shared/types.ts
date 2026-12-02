@@ -116,8 +116,18 @@ export type TastingInput = Omit<Tasting, 'id' | 'drink_id' | 'created_at'>
 /** En rad i POST /api/drinks/import: en gästs lokala flaska med sina avsmakningar (2026-09-15). */
 export type ImportItem = DrinkInput & { tastings?: TastingInput[] }
 
-/** Högsta antal rader plus avsmakningar per import-anrop. D1 på gratisplanen tar 50 frågor per anrop. */
+/** Högsta antal D1-frågor per import-anrop. D1 på gratisplanen tar 50 frågor per anrop, resten går till inloggning och tak. */
 export const IMPORT_WEIGHT_MAX = 40
+/** Avsmakningar per INSERT i importen: fyra värden var, och D1 tar 100 bundna värden per fråga. */
+export const IMPORT_TASTINGS_PER_QUERY = 25
+/** Så många avsmakningar ryms på en flaska i ett import-anrop: en fråga för raden, resten för loggen. */
+export const IMPORT_ROW_TASTINGS_MAX = (IMPORT_WEIGHT_MAX - 1) * IMPORT_TASTINGS_PER_QUERY
+
+/** D1-frågorna ett import-anrop kostar: en per rad plus en per påbörjad sats avsmakningar. Delas av klientens bitning och Workerns kontroll. */
+export function importWeight(items: ReadonlyArray<{ tastings?: readonly unknown[] }>): number {
+  const tastings = items.reduce((n, i) => n + (i.tastings?.length ?? 0), 0)
+  return items.length + Math.ceil(tastings / IMPORT_TASTINGS_PER_QUERY)
+}
 
 /** Exportfilen (2026-09-15): samma form från servern och från gästläget. */
 export interface ExportData {
