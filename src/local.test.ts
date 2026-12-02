@@ -3,7 +3,7 @@ import { IMPORT_ROW_TASTINGS_MAX, IMPORT_WEIGHT_MAX, importWeight, type ImportIt
 import { api } from './api.ts'
 import { parseExport, toJson } from './export.ts'
 import { FatalError, TransientError } from '../shared/errors.ts'
-import { blankDrink, chunkImport, localBackend, clearLocal, importItems, restorable, localCount, localExport, localSaves, uploadLocal, ImportAbortedError, ImportTooLargeError } from './local.ts'
+import { IMPORT_BYTES_MAX, blankDrink, chunkImport, localBackend, clearLocal, importItems, restorable, localCount, localExport, localSaves, uploadLocal, ImportAbortedError, ImportTooLargeError } from './local.ts'
 
 const { id: _i, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count: _t, ...base } = blankDrink('wine')
 const item = (name: string, tastings = 0): ImportItem => ({ ...base, name, tastings: Array.from({ length: tastings }, () => ({ drunk_on: '2026-09-01', rating: null, note: null })) })
@@ -390,5 +390,118 @@ describe('importItems till ett konto: avbrott, tak och för stora rader', () => 
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+// Mutationspass 2026-12-02: gränserna och felvägarna som Stryker visade att inget test höll i.
+describe('local.ts: gränser och felvägar', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  const jsonLen = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length
+  /** En rad vars JSON är exakt n byte. Utan nyckeln tastings om den inte skickas med. */
+  const sized = (n: number, extra: Partial<ImportItem> = {}): ImportItem => {
+    const bare = { ...base, name: 'stor', ...extra, note: '' }
+    return { ...bare, note: 'x'.repeat(n - jsonLen(bare)) }
+  }
+  const sip = { drunk_on: '2026-09-01', rating: null, note: null }
+
+  it('en tom rad: vin förifylls som Rött vin, sprit och öl utan kategori, inga stämplar', () => {
+    expect(blankDrink('wine').category).toBe('Rött vin')
+    expect(blankDrink('spirit').category).toBeNull()
+    expect(blankDrink('beer').category).toBeNull()
+    expect(blankDrink('wine')).toMatchObject({ created_at: '', updated_at: '' })
+  })
+
+  it('gästens rader ligger under nyckeln flaskor.local', async () => {
+    await localBackend.createDrink({ ...base, name: 'Barolo' })
+    expect(JSON.parse(localStorage.getItem('flaskor.local')!).drinks).toHaveLength(1)
+  })
+
+  it('en avsmakning på en rad som inte finns nekas och sparas inte', async () => {
+    await expect(localBackend.addTasting(999, sip)).rejects.toThrow('drink 999 not found')
+    expect(localExport().tastings).toEqual([])
+  })
+
+  it('gästimport av en rad utan logg ger ingen avsmakning', async () => {
+    const { tastings: _t, ...bare } = item('utan logg')
+    expect(await importItems([bare], true)).toBe(1)
+    expect(localExport().tastings).toEqual([])
+    expect((await localBackend.listDrinks())[0]).toMatchObject({ name: 'utan logg', tasting_count: 0 })
+  })
+
+  it('Ångra i gästläget behåller en logg som är längre än ett importanrop rymmer', async () => {
+    const n = IMPORT_ROW_TASTINGS_MAX + 5
+    const tastings = Array.from({ length: n }, (_, i) => ({ ...sip, id: i + 2, drink_id: 1, created_at: '' }))
+    localStorage.setItem('flaskor.local', JSON.stringify({ next: n + 2, drinks: [{ ...blankDrink('wine'), id: 1, name: 'Husets' }], tastings, saves: 1 }))
+    const [row] = await localBackend.listDrinks()
+    const [back] = await restorable([row!], localBackend)
+    expect(back!.tastings).toHaveLength(n)
+  })
+
+  it('kontoimporten tar en rad på exakt IMPORT_BYTES_MAX med kommat, och nekar en byte till innan något skickats', async () => {
+    const spy = vi.spyOn(api, 'importDrinks').mockImplementation(async (chunk) => chunk.length)
+    expect(await importItems([sized(IMPORT_BYTES_MAX - 1)], false)).toBe(1)
+    spy.mockClear()
+    const error = await importItems([sized(IMPORT_BYTES_MAX)], false).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ImportTooLargeError)
+    expect(error).toMatchObject({ name: 'ImportTooLargeError', message: 'a row does not fit in one import call' })
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('en logg som fyller anropet till sista byten går fram hel, en avsmakning till nekas', async () => {
+    const spy = vi.spyOn(api, 'importDrinks').mockImplementation(async (chunk) => chunk.length)
+    const each = jsonLen(sip) + 1
+    const row = sized(IMPORT_BYTES_MAX - 900 * each - 1, { tastings: [] })
+    const full = { ...row, tastings: Array.from({ length: 900 }, () => sip) }
+    // fitTastings räknar ett komma per avsmakning, också den sista: summan når taket en byte före raden själv.
+    expect(jsonLen(full) + 2).toBe(IMPORT_BYTES_MAX)
+    expect(await importItems([full], false)).toBe(1)
+    expect(spy.mock.calls[0]![0][0]!.tastings).toHaveLength(900)
+    await expect(importItems([{ ...row, tastings: Array.from({ length: 901 }, () => sip) }], false)).rejects.toBeInstanceOf(ImportTooLargeError)
+  })
+
+  it('kapningen räknar radens egen text: stor rad med pratig logg ryms i ett anrop', () => {
+    const wordy = { ...sized(30_000, { tastings: [] }), tastings: Array.from({ length: 300 }, () => ({ ...sip, note: 'å'.repeat(400) })) }
+    const cut = chunkImport([wordy])[0]![0]!
+    expect(cut.tastings!.length).toBeGreaterThan(0)
+    expect(jsonLen(cut) + 1).toBeLessThanOrEqual(IMPORT_BYTES_MAX)
+  })
+
+  it('två rader som tillsammans är exakt IMPORT_BYTES_MAX delar bit, den tredje får en egen', () => {
+    const half = () => sized(IMPORT_BYTES_MAX / 2 - 1)
+    expect(chunkImport([half(), half(), half()]).map((c) => c.length)).toEqual([2, 1])
+  })
+
+  it('en rad som ensam är för stor ger ingen tom bit, och kommer tillbaka orörd', () => {
+    const big = sized(IMPORT_BYTES_MAX + 500)
+    const alone = chunkImport([big])
+    expect(alone).toHaveLength(1)
+    expect(alone[0]![0]).toBe(big)
+    expect(chunkImport([item('a'), big, item('b')]).map((c) => c.length)).toEqual([1, 1, 1])
+  })
+
+  it('ett fel som inte är 429 avbryter direkt utan väntan, också ett 400 från servern', async () => {
+    const spy = vi.spyOn(api, 'importDrinks').mockRejectedValue(new FatalError('name is required', 400))
+    const wait = vi.fn(async () => undefined)
+    const error = await importItems([item('a')], false, wait).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ImportAbortedError)
+    expect((error as Error).message).toBe('import aborted after 0 rows: FatalError: name is required')
+    expect(wait).not.toHaveBeenCalled()
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it('429 väntas ut tre gånger per bit, 65 sekunder var, sedan ger importen upp', async () => {
+    const spy = vi.spyOn(api, 'importDrinks').mockRejectedValue(new FatalError('too many requests', 429))
+    const wait = vi.fn(async (_ms: number) => undefined)
+    await expect(importItems([item('a')], false, wait)).rejects.toMatchObject({ name: 'ImportAbortedError', sent: 0 })
+    expect(spy).toHaveBeenCalledTimes(4)
+    expect(wait.mock.calls).toEqual([[65_000], [65_000], [65_000]])
   })
 })

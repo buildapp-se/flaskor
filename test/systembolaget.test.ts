@@ -164,3 +164,63 @@ describe('kanterna', () => {
     expect(urls).toEqual(['https://www.systembolaget.se/produkt/vin/x-1101/'])
   })
 })
+
+// Mutationspass 2026-12-02: fältnamnen, lagerflaggorna, feltexterna och anropets huvuden, som inget test höll i.
+describe('kanterna, omgång två', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const page = (data: unknown) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`
+  const full = {
+    productId: '77', productNumber: '4242', productNameBold: 'Chablis', originLevel1: 'Bourgogne', originLevel2: 'Chablis', categoryLevel3: 'Friskt & Fruktigt', grapes: 'Chardonnay',
+    assortment: 'BS', isTemporaryOutOfStock: true, isCompletelyOutOfStock: true, isSupplierTemporaryNotAvailable: true, isDiscontinued: true,
+  }
+
+  it('ursprung, stil, druvor, sortiment och de fyra lagerflaggorna läses ur rätt fält', () => {
+    expect(parseProductPage(page(full))).toMatchObject({
+      originLevel1: 'Bourgogne', originLevel2: 'Chablis', categoryLevel3: 'Friskt & Fruktigt', grapes: 'Chardonnay', assortment: 'BS',
+      isTemporaryOutOfStock: true, isCompletelyOutOfStock: true, isSupplierTemporaryNotAvailable: true, isDiscontinued: true,
+    })
+  })
+
+  it('ett objekt med bara namn men utan artikelnummer är inte produkten', () => {
+    expect(parseProductPage(page({ banner: { productNameBold: 'Fel' }, product: full })).productNumber).toBe('4242')
+  })
+
+  it('feltexterna säger vad som saknas', () => {
+    expect(() => parseProductPage('<html></html>')).toThrow('no __NEXT_DATA__ on page')
+    expect(() => parseProductPage(page({ a: 1 }))).toThrow('no product on page')
+  })
+
+  it('temperatur med mellanslag på olika ställen, och mat efter flera mellanslag', () => {
+    expect(splitUsage('Serveras vid 18 ° C.').serve_temp).toBe('18')
+    expect(splitUsage('Serveras vid 10– 12°C.').serve_temp).toBe('10-12')
+    expect(splitUsage('Serveras vid 10 –12°C.').serve_temp).toBe('10-12')
+    expect(splitUsage('Drick till  ost').food).toBe('ost')
+  })
+
+  it('fetchProduct: siffror i slutet räcker inte, 500 är tillfälligt, 403 med en hel sida är ändå ett fel, och felen säger status', async () => {
+    const calls: unknown[][] = []
+    const answer = (status: number, body = '') => vi.stubGlobal('fetch', async (...args: unknown[]) => (calls.push(args), new Response(body, { status })))
+    answer(200, page(full))
+    await expect(fetchProduct('../1')).rejects.toThrow(/digits/)
+    expect(calls).toEqual([])
+    answer(500)
+    await expect(fetchProduct('1')).rejects.toThrow(expect.objectContaining({ name: 'TransientError', message: 'systembolaget answered 500' }))
+    answer(404)
+    await expect(fetchProduct('1')).rejects.toThrow('product 1 not found')
+    answer(403, page(full))
+    await expect(fetchProduct('1')).rejects.toThrow(expect.objectContaining({ status: 502, message: 'systembolaget answered 403' }))
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('nät')
+    })
+    await expect(fetchProduct('1')).rejects.toThrow('systembolaget unreachable: Error: nät')
+  })
+
+  it('fetchProduct ber om html och säger sig vara en webbläsare', async () => {
+    let init: RequestInit | undefined
+    vi.stubGlobal('fetch', async (_url: string, i?: RequestInit) => ((init = i), new Response(page(full))))
+    await fetchProduct('4242')
+    const headers = init!.headers as Record<string, string>
+    expect(headers['accept']).toBe('text/html')
+    expect(headers['user-agent']).toMatch(/^Mozilla\/5\.0 .*Chrome\//)
+  })
+})
