@@ -278,7 +278,7 @@ export async function countScan(db: D1Database, uid: string, now = new Date(), l
 }
 
 /** Skrivande anrop per konto och dygn. En import räknas som IMPORT_WEIGHT_MAX eller sina skrivna rader, det större, så taket gäller rader och inte bara anrop. */
-export const WRITE_DAILY = 2_000
+const WRITE_DAILY = 2_000
 
 /** Kastar 429 över dagstaket. Kostar själv en skriven rad per anrop; kontona skriver lite, det är missbruket som kostar. */
 export async function countWrite(db: D1Database, uid: string, weight = 1, now = new Date(), limit = WRITE_DAILY): Promise<void> {
