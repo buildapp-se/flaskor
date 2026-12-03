@@ -18,7 +18,7 @@ Status per 2026-09-05 kl. 21:20, efter v1-bygget. **beslutad** betyder att beslu
 | 10 | Stack | React + Vite + TypeScript strict, handskriven CSS med designtokens, ingen Tailwind. Next.js avvisat: serverrendering utan nytta och en Cloudflare-adapter. Vanilla som Sipdeck avvisat: CRUD-formulär växer otrevligt utan ramverk | byggd |
 | 11 | Offline | Servern är sanningen, klienten cachar senaste hämtning, skrivningar kräver nät | byggd |
 | 12 | Pillerlogik | grå vänta, grön drick, gul sista 12 månaderna, röd förbi, streckad okänt | byggd |
-| 13 | Tumregeltabell | Kategori gånger prisband, från årgången, konstant i koden (tabellen i CONTEXT.md) | byggd |
+| 13 | Tumregeltabell | Kategori gånger prisband, från årgången, konstant i koden (tabellen i CONTEXT.md). Utökat 2026-12-03 på Patriks ja: en undantagstabell på druva och region flyttar start och slut, fortfarande bara en förifyllning | byggd |
 | 14 | Sprit i barskåpet | Antal oöppnade plus en öppnad med nivå i fjärdedelar, plus/minus-knapp | byggd |
 | 15 | Etikettskanning | Återöppnad och byggd 2026-09-08, se 37. Skälen föll: gratis EAN-uppslag finns (Open Food Facts) och ett AI-anrop kostar inget på Geminis gratisnivå | byggd |
 | 16 | "Drack en" | Bara minska antalet, ingen ruta, inget betyg. Drucken-logg med betyg i backlog som påminnelse | byggd |
