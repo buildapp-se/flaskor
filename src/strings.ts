@@ -246,6 +246,11 @@ export const S = {
     toCellar: 'Direkt till källaren',
     toBar: 'Direkt till barskåpet',
     saving: 'Sparar …',
+    dupOwned: (n: number, where: string) => (n > 0 ? `Finns redan: ${n} i ${where}` : `Finns redan i ${where}, men är slut`),
+    dupWished: 'Finns redan på Önskelistan',
+    dupMore: 'Öka antalet',
+    dupShow: 'Visa flaskan',
+    dupAnyway: 'Spara ändå',
   },
   scan: {
     button: 'Fota flaskan',

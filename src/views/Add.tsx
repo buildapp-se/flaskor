@@ -6,6 +6,7 @@ import { api } from '../api.ts'
 import { Locked } from '../components/Locked.tsx'
 import { Pill } from '../components/Pill.tsx'
 import { Rating } from '../components/Rating.tsx'
+import { findDuplicate } from '../duplicate.ts'
 import { dateShort, kr, pct, volume } from '../format.ts'
 import { detailPath, navigate, PATHS } from '../hash.ts'
 import { blankDrink } from '../local.ts'
@@ -43,7 +44,7 @@ function isCaviste(q: string): boolean {
 }
 
 export function Add({ q: asked = '' }: { q?: string }) {
-  const { add, guest } = useStore()
+  const { add, guest, drinks, patch } = useStore()
   // Från Sipdecks inköpshjälp (ADR 0001): söket körs direkt, och produkten väljs här innan något sparas.
   useEffect(() => {
     if (asked.trim() !== '') void searchByName(asked.trim())
@@ -65,6 +66,8 @@ export function Add({ q: asked = '' }: { q?: string }) {
   const [found, setFound] = useState<Candidate[] | null>(null)
   /** Vinerna i en Caviste-låda, att välja ur (beslut 6). */
   const [box, setBox] = useState<Preview[] | null>(null)
+  /** Flaskan användaren valt att spara trots att den redan finns ("Spara ändå"). En annan flaska varnar på nytt. */
+  const [dupOk, setDupOk] = useState<string | null>(null)
 
   function reset() {
     setError(null)
@@ -210,6 +213,22 @@ export function Add({ q: asked = '' }: { q?: string }) {
     }
   }
 
+  /** "Öka antalet" på raden som redan finns, i stället för en rad till som splittrar antal och drickloggen. */
+  async function addToExisting(dup: Drink) {
+    if (!preview) return
+    setBusy('save')
+    setError(null)
+    try {
+      await patch(dup.id, { count: dup.count + (preview.count > 0 ? preview.count : 1) })
+      navigate(detailPath(dup.id))
+    } catch {
+      setError(S.error.generic)
+      setBusy(null)
+    }
+  }
+
+  const dupKey = preview ? [preview.source_id, preview.name, preview.vintage].join('|') : null
+  const dup = preview && dupKey !== dupOk ? findDuplicate(preview, drinks ?? []) : null
   const state = preview ? (preview.kind === 'wine' ? windowState(preview.drink_from, preview.drink_to) : null) : null
   const windowManual = preview !== null && preview.source_kind === 'systembolaget' && state !== 'unknown' && !editingWindow
   const fromVivino = preview !== null && preview.source_kind === 'manual' && preview.vivino_url !== null && fetchedAt !== null
@@ -377,14 +396,34 @@ export function Add({ q: asked = '' }: { q?: string }) {
               </div>
             )}
           </div>
-          <div className="fl-add__actions">
-            <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null} onClick={() => save(false)}>
-              {busy === 'save' ? S.add.saving : S.add.toWishlist}
-            </button>
-            <button className="fl-btn fl-btn--secondary" type="button" disabled={busy !== null} onClick={() => save(true)}>
-              {preview.kind === 'spirit' ? S.add.toBar : S.add.toCellar}
-            </button>
-          </div>
+          {dup ? (
+            <div className="fl-add__actions">
+              <div className="fl-add__dup" role="status">
+                {dup.owned ? S.add.dupOwned(dup.count, dup.kind === 'spirit' ? S.nav.bar : S.nav.cellar) : S.add.dupWished}
+              </div>
+              {dup.owned ? (
+                <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null} onClick={() => addToExisting(dup)}>
+                  {busy === 'save' ? S.add.saving : S.add.dupMore}
+                </button>
+              ) : (
+                <button className="fl-btn fl-btn--primary" type="button" onClick={() => navigate(detailPath(dup.id))}>
+                  {S.add.dupShow}
+                </button>
+              )}
+              <button className="fl-btn fl-btn--secondary" type="button" disabled={busy !== null} onClick={() => setDupOk(dupKey)}>
+                {S.add.dupAnyway}
+              </button>
+            </div>
+          ) : (
+            <div className="fl-add__actions">
+              <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null} onClick={() => save(false)}>
+                {busy === 'save' ? S.add.saving : S.add.toWishlist}
+              </button>
+              <button className="fl-btn fl-btn--secondary" type="button" disabled={busy !== null} onClick={() => save(true)}>
+                {preview.kind === 'spirit' ? S.add.toBar : S.add.toCellar}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
