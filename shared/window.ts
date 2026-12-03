@@ -34,15 +34,34 @@ function ruleRow(category: string): [[number, number], [number, number], [number
   return null
 }
 
+/**
+ * Undantag på druva och region (2026-12-03, beslut 13 utökat): år som läggs till fönstrets start och slut.
+ * Första träffen gäller. Förlängningar bara från 150 kr: en Bordeaux för 99 kr lagras inte bättre än annat rött.
+ * ponytail: en handfull kända ytterligheter, inte en vinlära. Fönstret är en förifyllning och skrivs över för hand.
+ */
+const EXCEPTIONS: ReadonlyArray<[RegExp, number, number]> = [
+  [/nebbiolo|barolo|barbaresco|brunello|montalcino/i, 2, 5],
+  [/bordeaux|hermitage|cornas|c[oô]te.r[oô]tie/i, 1, 4],
+  [/rioja|ribera del duero/i, 0, 2],
+  [/riesling|champagne/i, 0, 3],
+  [/gamay|beaujolais/i, 0, -2],
+  [/sauvignon blanc|pinot grigio|vinho verde|albari[nñ]o|prosecco|moscato/i, 0, -1],
+]
+
+/** `origin` är druvor och region i en sträng, det undantagen letar i. */
 export function ruleOfThumb(
   kind: Kind,
   category: string | null,
   vintage: number | null,
   price: number | null,
+  origin: string | null = null,
 ): { drink_from: number; drink_to: number } | null {
   if (kind !== 'wine' || vintage === null || price === null || category === null) return null
   const row = ruleRow(category)
   if (!row) return null
   const band = price < 150 ? row[0] : price <= 300 ? row[1] : row[2]
-  return { drink_from: vintage + band[0], drink_to: vintage + band[1] }
+  const [, addFrom, addTo] = EXCEPTIONS.find(([re]) => origin !== null && re.test(origin)) ?? [null, 0, 0]
+  if (addTo > 0 && price < 150) return { drink_from: vintage + band[0], drink_to: vintage + band[1] }
+  const from = band[0] + addFrom
+  return { drink_from: vintage + from, drink_to: vintage + Math.max(from, band[1] + addTo) }
 }

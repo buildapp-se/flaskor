@@ -64,3 +64,26 @@ describe('ruleOfThumb (beslut 13)', () => {
     expect(ruleOfThumb('spirit', 'Starkvin', 2000, 100)).toBeNull()
   })
 })
+
+describe('tumregelns undantag på druva och region (2026-12-03)', () => {
+  it('Barolo och Beaujolais i samma prisband får olika fönster', () => {
+    expect(ruleOfThumb('wine', 'Rött vin', 2020, 250, 'Nebbiolo, Barolo, Piemonte')).toEqual({ drink_from: 2023, drink_to: 2031 })
+    expect(ruleOfThumb('wine', 'Rött vin', 2020, 250, 'Gamay, Beaujolais')).toEqual({ drink_from: 2021, drink_to: 2024 })
+    expect(ruleOfThumb('wine', 'Rött vin', 2020, 250, 'Merlot, Chile')).toEqual({ drink_from: 2021, drink_to: 2026 })
+  })
+  it('förlängning bara från 150 kr, förkortning alltid, slutet aldrig före starten', () => {
+    expect(ruleOfThumb('wine', 'Rött vin', 2020, 99, 'Bordeaux')).toEqual({ drink_from: 2020, drink_to: 2023 })
+    expect(ruleOfThumb('wine', 'Rött vin', 2020, 150, 'Bordeaux')).toEqual({ drink_from: 2022, drink_to: 2030 })
+    expect(ruleOfThumb('wine', 'Vitt vin', 2023, 99, 'Sauvignon Blanc')).toEqual({ drink_from: 2023, drink_to: 2024 })
+    expect(ruleOfThumb('wine', 'Rosévin', 2024, 99, 'Gamay')).toEqual({ drink_from: 2024, drink_to: 2024 })
+  })
+  it('första träffen gäller, diakriter och versaler spelar ingen roll, utan ursprung som förut', () => {
+    expect(ruleOfThumb('wine', 'Vitt vin', 2020, 200, 'RIESLING, Mosel')).toEqual({ drink_from: 2020, drink_to: 2027 })
+    expect(ruleOfThumb('wine', 'Rött vin', 2020, 400, 'Syrah, Côte-Rôtie')).toEqual({ drink_from: 2023, drink_to: 2034 })
+    expect(ruleOfThumb('wine', 'Rött vin', 2020, 400, 'Tempranillo, Rioja')).toEqual({ drink_from: 2022, drink_to: 2032 })
+    expect(ruleOfThumb('wine', 'Mousserande vin', 2015, 500, 'Chardonnay, Champagne')).toEqual({ drink_from: 2016, drink_to: 2026 })
+    expect(ruleOfThumb('wine', 'Mousserande vin', 2022, 120, 'Glera, Prosecco')).toEqual({ drink_from: 2022, drink_to: 2023 })
+    expect(ruleOfThumb('wine', 'Rött vin', 2020, 250, null)).toEqual({ drink_from: 2021, drink_to: 2026 })
+    expect(ruleOfThumb('spirit', 'Rött vin', 2020, 250, 'Barolo')).toBeNull()
+  })
+})

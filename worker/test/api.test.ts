@@ -149,7 +149,7 @@ describe('systembolaget', () => {
   })
   it('refresh uppdaterar pris men inte ägd årgång; borttagen vara blir discontinued', async () => {
     const owned = await (await api('POST', '/api/drinks', { kind: 'wine', name: 'x', owned: true, vintage: 2019, source_kind: 'systembolaget', source_id: '7562401', price_current: 100 })).json<{ id: number }>()
-    const wished = await (await api('POST', '/api/drinks', { kind: 'wine', name: 'y', owned: false, vintage: 2019, source_kind: 'systembolaget', source_id: '7562401' })).json<{ id: number }>()
+    const wished = await (await api('POST', '/api/drinks', { kind: 'wine', name: 'y', owned: false, vintage: 2019, drink_from: 2020, drink_to: 2024, source_kind: 'systembolaget', source_id: '7562401' })).json<{ id: number }>()
     const gone = await (await api('POST', '/api/drinks', { kind: 'spirit', name: 'z', owned: false, source_kind: 'systembolaget', source_id: '9999999' })).json<{ id: number }>()
 
     const one = await (await api('POST', `/api/drinks/${owned.id}/refresh`)).json<{ price_current: number; vintage: number; availability: string }>()
@@ -161,8 +161,11 @@ describe('systembolaget', () => {
     // Raderna fick sitt Vivino-datum redan vid POST, så natten har inget vin att hämta betyg för.
     // Den ägda raden kollades nyss med knappen och är oförändrad: bara önskeradens årgång och den borttagna skrivs.
     expect(result).toEqual({ refreshed: 2, mirrored: 0, failed: 0, vivino: 0, written: 2 })
-    const rows = (await (await api('GET', '/api/drinks')).json<{ drinks: Array<{ id: number; vintage: number | null; availability: string }> }>()).drinks
+    const rows = (await (await api('GET', '/api/drinks')).json<{ drinks: Array<{ id: number; vintage: number | null; availability: string; drink_from: number | null; drink_to: number | null }> }>()).drinks
     expect(rows.find((r) => r.id === wished.id)?.vintage).toBe(2023)
+    // Årgången flyttade fyra år, fönstret följer med (2026-12-03).
+    expect(rows.find((r) => r.id === wished.id)).toMatchObject({ drink_from: 2024, drink_to: 2028 })
+    expect(rows.find((r) => r.id === owned.id)).toMatchObject({ drink_from: null, drink_to: null })
     expect(rows.find((r) => r.id === owned.id)?.vintage).toBe(2019)
     expect(rows.find((r) => r.id === gone.id)?.availability).toBe('discontinued')
   })

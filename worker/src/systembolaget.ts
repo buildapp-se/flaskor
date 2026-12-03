@@ -134,7 +134,8 @@ export function toPreview(p: Product, now = new Date()): Preview {
   // Systembolagets nivå 1: "Vin", "Sprit", "Öl", "Cider & blanddrycker" osv. Bara sprit och öl bryts ut, resten är vin.
   const kind: Kind = p.categoryLevel1 === 'Sprit' ? 'spirit' : p.categoryLevel1 === 'Öl' ? 'beer' : 'wine'
   const vintage = p.vintage ? Number(p.vintage) : null
-  const window = ruleOfThumb(kind, p.categoryLevel2, vintage, p.priceInclVat)
+  const region = [p.originLevel2, p.originLevel1].filter(Boolean).join(', ') || null
+  const window = ruleOfThumb(kind, p.categoryLevel2, vintage, p.priceInclVat, [p.grapes, region].filter(Boolean).join(', ') || null)
   const { serve_temp, food } = splitUsage(p.usage)
   return {
     kind,
@@ -143,7 +144,7 @@ export function toPreview(p: Product, now = new Date()): Preview {
     producer: p.producerName,
     vintage,
     country: p.country,
-    region: [p.originLevel2, p.originLevel1].filter(Boolean).join(', ') || null,
+    region,
     category: p.categoryLevel2,
     style: p.categoryLevel3,
     grapes: p.grapes,

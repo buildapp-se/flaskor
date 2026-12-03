@@ -452,7 +452,13 @@ function refreshPatch(fresh: Fresh, drink: Drink): DrinkPatch {
   // sb_product_id kom till 2026-09-09: nattens körning fyller i det på gamla rader, så lagersaldot funkar utan extra hämtning.
   const patch: DrinkPatch = { price_current: preview.price_current, price_checked_at, availability: preview.availability, sb_product_id: preview.sb_product_id, sb_assortment: preview.sb_assortment }
   // Ägda flaskor behåller sin årgång: Systembolaget säljer den nya, källaren har den gamla.
-  if (!drink.owned) patch.vintage = preview.vintage
+  if (!drink.owned) {
+    patch.vintage = preview.vintage
+    // Fönstret räknas från årgången (beslut 13) och följer med när den byts, också ett som satts för hand.
+    const moved = drink.vintage !== null && preview.vintage !== null ? preview.vintage - drink.vintage : 0
+    if (moved !== 0 && drink.drink_from !== null) patch.drink_from = drink.drink_from + moved
+    if (moved !== 0 && drink.drink_to !== null) patch.drink_to = drink.drink_to + moved
+  }
   return patch
 }
 
