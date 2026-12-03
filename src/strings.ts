@@ -363,7 +363,7 @@ export const S = {
   import: {
     title: 'Importera lista',
     link: 'Importera en hel lista via din AI',
-    lead: 'Kopiera prompten, klistra in den i din AI tillsammans med texten från Systembolagets lista (markera allt på sidan, kopiera), och klistra in svaret här.',
+    lead: 'Kopiera prompten, klistra in den i din AI tillsammans med texten från Systembolagets lista (markera allt på sidan, kopiera), ditt Excel-ark eller en export från CellarTracker eller Vivino, och klistra in svaret här.',
     copyPrompt: 'Kopiera prompten',
     promptLabel: 'Prompten att kopiera',
     copied: 'Kopierad',
@@ -383,14 +383,19 @@ export const S = {
     import: (n: number) => `Importera ${n}`,
     importing: (i: number, n: number) => `Sparar ${i} av ${n} …`,
     done: (n: number) => (n === 1 ? 'Importerade 1 vara' : `Importerade ${n} varor`),
-    prompt: `Du får text kopierad från Systembolagets webbplats (en sparad lista, en varukorg eller en sökning) eller annan text om vin och sprit. Plocka ut varje vara och svara ENBART med en JSON-lista, ett objekt per vara med exakt dessa fält:
+    prompt: `Du får text kopierad från Systembolagets webbplats (en sparad lista, en varukorg eller en sökning), från ett Excel-ark, från en export ur CellarTracker eller Vivino, eller annan text om vin, sprit och öl. Plocka ut varje vara och svara ENBART med en JSON-lista, ett objekt per vara med exakt dessa fält:
 
 - "nr": Systembolagets artikelnummer som sträng, bara siffror (4 till 7 siffror, "75624 01" skrivs "7562401"), eller null om det saknas
 - "namn": varans namn, inklusive producent om den står med
 - "argang": årgång som heltal, eller null
 - "pris": pris i kronor som tal, eller null
 - "antal": antal flaskor som heltal, 1 om inget står
-- "typ": "vin" eller "sprit"
+- "typ": "vin", "sprit" eller "öl"
+- "producent": producentens namn, eller null
+- "kategori": för vin exakt en av "Rött vin", "Vitt vin", "Rosévin", "Mousserande vin" eller "Starkvin"; för sprit och öl sorten, till exempel "Whisky" eller "IPA"; null om det inte framgår
+- "drick_fran" och "drick_till": drickfönstrets första och sista år som heltal, eller null
+- "anteckning": egna kommentarer eller smaknoteringar om varan, eller null
+- "betyg": eget betyg från 1 till 5 som tal, eller null (räkna inte om poäng från en annan skala)
 
 Ingen förklaring, ingen text före eller efter listan, inga kodstaket. Här är texten:
 
