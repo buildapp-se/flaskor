@@ -57,8 +57,9 @@ export function Cellar() {
   const inStock = wines.filter((d) => d.count > 0)
   const depleted = wines.filter((d) => d.count === 0).sort(compare('price', 'desc'))
   const present = [...new Set(inStock.map((d) => d.category ?? ''))]
-  const categories = [...new Set([...CATEGORY_ORDER, ...present])].sort((a, b) => categoryRank(a) - categoryRank(b) || a.localeCompare(b, 'sv'))
-  const countries = [...new Set(inStock.map((d) => d.country).filter((c): c is string => c !== null))].sort((a, b) => a.localeCompare(b, 'sv'))
+  // Ett valt filter behåller sitt chip när sista flaskan druckits, annars ligger det kvar osynligt (det sparas) och tömmer listan.
+  const categories = [...new Set([...CATEGORY_ORDER, ...present, ...(category !== null ? [category] : [])])].sort((a, b) => categoryRank(a) - categoryRank(b) || a.localeCompare(b, 'sv'))
+  const countries = [...new Set([...inStock.map((d) => d.country), country].filter((c): c is string => c !== null))].sort((a, b) => a.localeCompare(b, 'sv'))
   // "Dags att dricka" räknar viner (rader) inne i fönstret eller i dess sista år, inte flaskor.
   const due = inStock.filter((d) => DUE.includes(windowState(d.drink_from, d.drink_to))).length
   const bottles = inStock.reduce((sum, d) => sum + d.count, 0)
@@ -135,7 +136,7 @@ export function Cellar() {
             {S.cellar.all}
           </button>
           {categories.map((c) => (
-            <button key={c} className="fl-chip" aria-pressed={category === c} disabled={!present.includes(c)} onClick={() => set({ category: category === c ? null : c })}>
+            <button key={c} className="fl-chip" aria-pressed={category === c} disabled={!present.includes(c) && category !== c} onClick={() => set({ category: category === c ? null : c })}>
               {S.categoryShort[c] ?? c}
             </button>
           ))}
