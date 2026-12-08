@@ -200,7 +200,8 @@ function Shell() {
         {route.view === 'add' && <Add key={route.q} q={route.q} />}
         {route.view === 'import' && <Import />}
         {route.view === 'account' && <Account onAccountChanged={loadHousehold} />}
-        {route.view === 'detail' && <Detail id={route.id} />}
+        {/* key: en annan flaska är en ny vy, annars följer Ändra-formuläret och ett armerat Ta bort med till nästa rad. */}
+        {route.view === 'detail' && <Detail key={route.id} id={route.id} />}
       </main>
       {notice && !undo && (
         <div className="fl-undo" role="status">
