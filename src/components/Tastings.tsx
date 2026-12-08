@@ -31,7 +31,7 @@ function today(): string {
 }
 
 export function Tastings({ drinkId }: { drinkId: number }) {
-  const { backend } = useStore()
+  const { backend, reload } = useStore()
   const [list, setList] = useState<Tasting[] | null>(null)
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -56,7 +56,10 @@ export function Tastings({ drinkId }: { drinkId: number }) {
     setError(null)
     try {
       const saved = await backend.addTasting(drinkId, { drunk_on: date, rating, note: note.trim() || null })
-      setList((prev) => [saved, ...(prev ?? [])])
+      // Senast druckna först, som listan kommer från servern, också när datumet sätts bakåt.
+      setList((prev) => [saved, ...(prev ?? [])].sort((a, b) => b.drunk_on.localeCompare(a.drunk_on)))
+      // Raden i listan bär senaste avsmakningen ("Drucken 3 sep"); hämta om, annars står den gammal till nästa omladdning.
+      void reload()
       setAdding(false)
       setDate(today())
       setRating(null)
@@ -73,6 +76,7 @@ export function Tastings({ drinkId }: { drinkId: number }) {
     try {
       await backend.deleteTasting(drinkId, id)
       setList((prev) => (prev ?? []).filter((t) => t.id !== id))
+      void reload()
     } catch {
       setError(S.tasting.failed)
     }
