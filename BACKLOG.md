@@ -360,3 +360,12 @@ Inga öppna punkter som en agent kan bygga ensam (resten är ägar-QA, Patriks v
 - [x] `[P2]` (rättad 2026-12-08, `000c0ac`) Källaren: ett valt land försvann ur chipsen när landets sista flaska druckits, men filtret låg kvar (det sparas i `localStorage`), så listan visade "inget matchar" utan synligt sätt att slå av det, också efter omladdning. "Alla" nollställer bara kategorin. Det valda landets och kategorins chip står nu kvar och går att slå av.
 - [x] `[P3]` (rättad 2026-12-08, `4fc476c`) Samma sak för kategorichipset i Önskelistan (sista raden köpt) och Barskåpet (sista flaskan slut). Där räddade "Alla" filtret, men chipset man slog på var borta.
 - [x] `[P3]` (rättad 2026-12-08, `7facd4d`) Dubblettvarningen i Lägg till sa "Finns redan i Barskåpet, men är slut" om en sprit med noll oöppnade och en öppnad flaska, som Barskåpet visar som hemma. Nu "Finns redan i Barskåpet, en öppnad".
+
+## Nattpass 2, 2026-12-08
+
+Fortfarande inga öppna punkter som en agent kan bygga ensam. Fynden kom ur en genomläsning av Barskåpet, detaljvyn och drucken-loggen, och vart och ett föll i sitt headless-skript i Chromium mot `vite` i gästläge före rättningen och gick grönt efter, på 390 och 1 440 px (`bar-empty.mjs`, `wish-detail.mjs`, `tasting-row.mjs` i lanens temp-mapp `natt5-flaskor`).
+
+- [x] `[P2]` (rättad 2026-12-08, `97c1129`) Barskåpet: när varje sprit var slut (inga oöppnade, ingen öppnad) sa listan "Inget matchar." utan filter, och Slut-sektionen syntes inte, så den uppdruckna sorten gick inte att lägga på önskelistan igen från listan. Slut visades bara när minst en sort fanns hemma (sedan `f296d8c`); nu som i Källaren.
+- [x] `[P2]` (rättad 2026-12-08, `683969a`) Detaljvyn för en sprit på Önskelistan: brödsmulan sa Barskåpet och Ta bort skickade dit. Nu Önskelistan.
+- [x] `[P2]` (rättad 2026-12-08, `d9e9de2`) Köpte fler i detaljvyn på en önskad rad ökade ett dolt antal och raden låg kvar på Önskelistan. Nu flyttas den hem med antalet, som Köpt i Önskelistan (utan prisrutan: inköpspriset sätts inte).
+- [x] `[P3]` (rättad 2026-12-08, `da95df8`) En ny eller borttagen avsmakning syntes inte på raden i Källaren eller Barskåpet ("Drucken 8 dec 2026 ★★★★") och inte i sorteringen Senast drucken förrän sidan laddats om; listan hämtas nu om. En avsmakning daterad bakåt hamnade överst i loggen till omladdningen; nu i datumordning direkt. Kontovägen kostar ett `GET /api/drinks` per sparad eller borttagen avsmakning, inte provad mot en riktig Worker.
