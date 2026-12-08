@@ -1,6 +1,7 @@
 import { FatalError } from '../shared/errors.ts'
 import { LONG_TEXT_MAX, TEXT_MAX } from '../shared/sanitize.ts'
 import type { DrinkInput, Kind, Preview } from '../shared/types.ts'
+import { ruleOfThumb } from '../shared/window.ts'
 
 // Bulkimport (BACKLOG 40): AI:n svarar med en JSON-lista enligt prompten i strings.ts. Den här läsaren är förlåtande:
 // kodstaket, text före och efter listan, artikelnummer med mellanslag, tal som strängar. Rader utan namn hoppas över.
@@ -106,13 +107,20 @@ export function toDrinkInput(input: ImportedRow, preview: Preview | null, owned:
   }
   // Sprit och öl har inget fönster (CONTEXT §Pillerlogiken). Har listan ett, gäller hela paret och inte halva tumregeln.
   const own = base.kind === 'wine' && (input.drink_from !== null || input.drink_to !== null)
+  // Tumregelns fönster räknades på Systembolagets årgång. Källarens flaska är ofta äldre (eller nyare): räkna om
+  // på listans årgång med samma regel som Workern (`toPreview`), annars får en 2016:a fönstret för 2023.
+  const vintage = input.vintage ?? base.vintage
+  const rule = preview !== null && preview.source_kind === 'systembolaget' && vintage !== preview.vintage
+    ? ruleOfThumb(base.kind, base.category, vintage, base.price_current, [base.grapes, base.region].filter(Boolean).join(', ') || null)
+    : undefined
+  const window = rule === undefined ? base : { drink_from: rule?.drink_from ?? null, drink_to: rule?.drink_to ?? null }
   return {
     ...base,
-    vintage: input.vintage ?? base.vintage,
+    vintage,
     producer: base.producer ?? input.producer,
     category: base.category ?? input.category,
-    drink_from: own ? input.drink_from : base.drink_from,
-    drink_to: own ? input.drink_to : base.drink_to,
+    drink_from: own ? input.drink_from : window.drink_from,
+    drink_to: own ? input.drink_to : window.drink_to,
     note: input.note ?? base.note,
     rating: input.rating ?? base.rating,
     owned,

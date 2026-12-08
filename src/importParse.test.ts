@@ -118,4 +118,15 @@ describe('bulkimport: raden som sparas', () => {
     expect(toDrinkInput({ ...white!, drink_from: null, drink_to: null }, preview, false, 1)).toMatchObject({ drink_from: 2022, drink_to: 2026 })
     expect(toDrinkInput({ ...white!, drink_from: null }, preview, false, 1)).toMatchObject({ drink_from: null, drink_to: 2030 })
   })
+  it('listans årgång flyttar tumregelns fönster när Systembolaget säljer en annan årgång', () => {
+    const [old2016] = parseImport('[{"nr":"1234","namn":"Barolo","argang":2016}]')
+    const sb = { ...toDrinkInput(white!, null, false, 1), kind: 'wine' as const, category: 'Rött vin', vintage: 2023, price_current: 329, grapes: 'Nebbiolo', region: 'Piemonte, Italien', drink_from: 2027, drink_to: 2038, source_kind: 'systembolaget' as const }
+    // 2023 över 300 kr med Nebbiolo ger 2027 till 2038; samma regel på 2016 ger 2020 till 2031.
+    expect(toDrinkInput(old2016!, sb, true, 1)).toMatchObject({ vintage: 2016, drink_from: 2020, drink_to: 2031 })
+    // Samma årgång, eller ingen i listan: Systembolagets fönster står kvar.
+    expect(toDrinkInput({ ...old2016!, vintage: 2023 }, sb, true, 1)).toMatchObject({ drink_from: 2027, drink_to: 2038 })
+    expect(toDrinkInput({ ...old2016!, vintage: null }, sb, true, 1)).toMatchObject({ vintage: 2023, drink_from: 2027, drink_to: 2038 })
+    // Systembolaget utan årgång (fönster saknas): listans årgång ger ett.
+    expect(toDrinkInput(old2016!, { ...sb, vintage: null, drink_from: null, drink_to: null }, true, 1)).toMatchObject({ drink_from: 2020, drink_to: 2031 })
+  })
 })
