@@ -55,7 +55,6 @@ export function Cellar() {
   // Källaren: vin och öl, det som inte dricks ur en öppnad flaska (det är barskåpets grej).
   const wines = useMemo(() => (drinks ?? []).filter((d) => (d.kind === 'wine' || d.kind === 'beer') && d.owned), [drinks])
   const inStock = wines.filter((d) => d.count > 0)
-  const depleted = wines.filter((d) => d.count === 0).sort(compare('price', 'desc'))
   const present = [...new Set(inStock.map((d) => d.category ?? ''))]
   // Ett valt filter behåller sitt chip när sista flaskan druckits, annars ligger det kvar osynligt (det sparas) och tömmer listan.
   const categories = [...new Set([...CATEGORY_ORDER, ...present, ...(category !== null ? [category] : [])])].sort((a, b) => categoryRank(a) - categoryRank(b) || a.localeCompare(b, 'sv'))
@@ -69,6 +68,8 @@ export function Cellar() {
   const keep = (d: Drink) =>
     matches(d, q) && (category === null || (d.category ?? '') === category) && (country === null || d.country === country) && (!dueOnly || DUE.includes(windowState(d.drink_from, d.drink_to)))
   const visible = inStock.filter(keep).sort(compare(sort, dir))
+  // Sök och filter gäller också Slut, som i Barskåpet: annars visar sökningen på ett namn alla tomma rader.
+  const depleted = wines.filter((d) => d.count === 0 && keep(d)).sort(compare('price', 'desc'))
   const groups = categories.map((c) => ({ category: c, rows: visible.filter((d) => (d.category ?? '') === c) })).filter((g) => g.rows.length > 0)
   // Tabellen är Excel-arket: alla ägda viner, även de med noll flaskor, i en platt lista.
   const tableRows = wines.filter(keep).filter((d) => showZero || d.count > 0).sort(compare(sort, dir))
@@ -163,7 +164,7 @@ export function Cellar() {
       {view === 'table' && wines.length === 0 && <p className="fl-muted">{S.cellar.empty}</p>}
       <div className="fl-groups" hidden={view === 'table'}>
         {wines.length === 0 && <p className="fl-muted">{S.cellar.empty}</p>}
-        {wines.length > 0 && groups.length === 0 && depleted.length < wines.length && <p className="fl-muted">{S.cellar.noMatch}</p>}
+        {wines.length > 0 && groups.length === 0 && depleted.length === 0 && <p className="fl-muted">{S.cellar.noMatch}</p>}
         {groups.map(({ category: c, rows }) => (
           <section key={c} className="fl-group">
             <div className="fl-group__head">
