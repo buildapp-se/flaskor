@@ -51,7 +51,8 @@ export function Wishlist() {
   const wished = drinks.filter((d) => !d.owned)
   // Kategorichips beror på vilket kind som är valt: sprit ger whiskey/rom/gin, öl ger IPA/lager, osv.
   const byKind = wished.filter((d) => kind === null || d.kind === kind)
-  const categories = [...new Set(byKind.map((d) => d.category).filter((c): c is string => c !== null))].sort((a, b) => a.localeCompare(b, 'sv'))
+  // Det valda chipset står kvar när sista raden i kategorin köpts, så filtret går att slå av där det slogs på.
+  const categories = [...new Set([...byKind.map((d) => d.category), category].filter((c): c is string => c !== null))].sort((a, b) => a.localeCompare(b, 'sv'))
 
   const q = query.trim().toLowerCase()
   const keep = (d: Drink) => matches(d, q) && (kind === null || d.kind === kind) && (category === null || d.category === category)

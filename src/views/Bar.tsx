@@ -45,7 +45,8 @@ export function Bar() {
   const spirits = drinks.filter((d) => d.kind === 'spirit' && d.owned)
   const inStock = spirits.filter((d) => d.count > 0 || d.open_level !== null)
   const empty = (d: Drink) => d.count === 0 && d.open_level === null
-  const present = [...new Set(inStock.map((d) => d.category ?? ''))]
+  // Det valda chipset står kvar när sista flaskan i kategorin druckits, som i Källaren.
+  const present = [...new Set([...inStock.map((d) => d.category ?? ''), ...(category !== null ? [category] : [])])]
   const categories = present.sort((a, b) => a.localeCompare(b, 'sv'))
 
   const q = query.trim().toLowerCase()
