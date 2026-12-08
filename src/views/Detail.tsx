@@ -148,7 +148,8 @@ export function Detail({ id }: { id: number }) {
               <IconMinus />
               {S.detail.drankOne}
             </button>
-            <button className="fl-detail__act" onClick={() => patch(drink.id, { count: drink.count + 1 })}>
+            {/* På en önskad rad betyder Köpte fler att den finns hemma nu, som Köpt i Önskelistan; annars låg antalet dolt kvar där. */}
+            <button className="fl-detail__act" onClick={() => patch(drink.id, drink.owned ? { count: drink.count + 1 } : { owned: true, count: drink.count + 1 })}>
               <IconPlus />
               {S.detail.boughtMore}
             </button>
