@@ -45,7 +45,8 @@ export function Detail({ id }: { id: number }) {
   ]
     .filter(Boolean)
     .join(' · ')
-  const parent = spirit ? { path: PATHS.bar, label: S.nav.bar } : drink.owned ? { path: PATHS.cellar, label: S.nav.cellar } : { path: PATHS.wishlist, label: S.nav.wishlist }
+  // Önskelistan först: en önskad sprit hör dit, inte till Barskåpet.
+  const parent = !drink.owned ? { path: PATHS.wishlist, label: S.nav.wishlist } : spirit ? { path: PATHS.bar, label: S.nav.bar } : { path: PATHS.cellar, label: S.nav.cellar }
   const vivino = `https://www.vivino.com/search/wines?q=${encodeURIComponent(drink.name)}`
   const distiller = `https://distiller.com/search?term=${encodeURIComponent(drink.name)}`
 
