@@ -399,7 +399,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
           {dup ? (
             <div className="fl-add__actions">
               <div className="fl-add__dup" role="status">
-                {dup.owned ? S.add.dupOwned(dup.count, dup.kind === 'spirit' ? S.nav.bar : S.nav.cellar) : S.add.dupWished}
+                {dup.owned ? S.add.dupOwned(dup.count, dup.kind === 'spirit' ? S.nav.bar : S.nav.cellar, dup.open_level !== null) : S.add.dupWished}
               </div>
               {dup.owned ? (
                 <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null} onClick={() => addToExisting(dup)}>

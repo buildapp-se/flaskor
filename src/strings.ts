@@ -246,7 +246,8 @@ export const S = {
     toCellar: 'Direkt till källaren',
     toBar: 'Direkt till barskåpet',
     saving: 'Sparar …',
-    dupOwned: (n: number, where: string) => (n > 0 ? `Finns redan: ${n} i ${where}` : `Finns redan i ${where}, men är slut`),
+    // En öppnad sprit med noll oöppnade är inte slut (Barskåpet räknar den som hemma).
+    dupOwned: (n: number, where: string, opened = false) => (n > 0 ? `Finns redan: ${n} i ${where}` : opened ? `Finns redan i ${where}, en öppnad` : `Finns redan i ${where}, men är slut`),
     dupWished: 'Finns redan på Önskelistan',
     dupMore: 'Öka antalet',
     dupShow: 'Visa flaskan',
