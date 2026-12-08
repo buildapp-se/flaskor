@@ -103,12 +103,14 @@ export function Wishlist() {
         </label>
         <div className="fl-sortrow">
           <span className="fl-chips__label">{S.wishlist.sortLabel}</span>
-          <select className="fl-chip fl-chip--select" value={WISH_SORTS.includes(sort as (typeof WISH_SORTS)[number]) ? sort : 'price'} onChange={(e) => pickSort(e.target.value as SortKey)} aria-label={S.wishlist.sortLabel}>
+          <select className="fl-chip fl-chip--select" value={sort} onChange={(e) => pickSort(e.target.value as SortKey)} aria-label={S.wishlist.sortLabel}>
             {WISH_SORTS.map((key) => (
               <option key={key} value={key}>
                 {S.wishlist.sort[key]}
               </option>
             ))}
+            {/* Tabellrubriken kan sortera på en kolumn listan saknar: visa den, annars står väljaren på fel nyckel och den går inte att välja tillbaka. */}
+            {!WISH_SORTS.includes(sort as (typeof WISH_SORTS)[number]) && <option value={sort}>{S.column[sort]}</option>}
           </select>
           <button className="fl-chip fl-chip--icon" title={S.cellar.sortDir[dir]} aria-label={S.cellar.sortDir[dir]} onClick={() => set({ dir: dir === 'asc' ? 'desc' : 'asc' })}>
             <IconArrow dir={dir} />

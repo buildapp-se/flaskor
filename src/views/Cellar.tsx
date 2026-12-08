@@ -112,12 +112,14 @@ export function Cellar() {
         {/* Sortering (beslut 28) bredvid sökrutan: fält i en select, riktningen växlas med pilen. Lista/Tabell längst till höger. */}
         <div className="fl-sortrow">
           <span className="fl-chips__label">{S.cellar.sortLabel}</span>
-          <select className="fl-chip fl-chip--select" value={LIST_SORTS.includes(sort as (typeof LIST_SORTS)[number]) ? sort : 'price'} onChange={(e) => pickSort(e.target.value as SortKey)} aria-label={S.cellar.sortLabel}>
+          <select className="fl-chip fl-chip--select" value={sort} onChange={(e) => pickSort(e.target.value as SortKey)} aria-label={S.cellar.sortLabel}>
             {LIST_SORTS.map((key) => (
               <option key={key} value={key}>
                 {S.cellar.sort[key]}
               </option>
             ))}
+            {/* Tabellrubriken kan sortera på en kolumn listan saknar: visa den, annars står väljaren på fel nyckel och den går inte att välja tillbaka. */}
+            {!LIST_SORTS.includes(sort as (typeof LIST_SORTS)[number]) && <option value={sort}>{S.column[sort]}</option>}
           </select>
           <button className="fl-chip fl-chip--icon" title={S.cellar.sortDir[dir]} aria-label={S.cellar.sortDir[dir]} onClick={() => set({ dir: dir === 'asc' ? 'desc' : 'asc' })}>
             <IconArrow dir={dir} />
