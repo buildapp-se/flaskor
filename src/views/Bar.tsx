@@ -53,7 +53,8 @@ export function Bar() {
   const keep = (d: Drink) => matchesSpirit(d, q) && (category === null || (d.category ?? '') === category)
   const visible = inStock.filter(keep).sort(compare(sort, dir))
   const groups = categories.map((c) => ({ category: c, rows: visible.filter((d) => (d.category ?? '') === c) })).filter((g) => g.rows.length > 0)
-  const depleted = visible.length === 0 ? [] : spirits.filter((d) => keep(d) && empty(d)).sort(compare('name', 'asc'))
+  // Slut syns också när inget annat finns hemma, annars går en uppdrucken sort inte att lägga på önskelistan igen.
+  const depleted = spirits.filter((d) => keep(d) && empty(d)).sort(compare('name', 'asc'))
   // Tabellen: alla ägda sorter, även tomma om "Visa slut" är på, i en platt lista.
   const tableRows = spirits.filter(keep).filter((d) => showZero || !empty(d)).sort(compare(sort, dir))
   const zeroHidden = showZero ? 0 : spirits.filter(keep).filter(empty).length
