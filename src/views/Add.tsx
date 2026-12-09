@@ -232,6 +232,8 @@ export function Add({ q: asked = '' }: { q?: string }) {
   const state = preview ? (preview.kind === 'wine' ? windowState(preview.drink_from, preview.drink_to) : null) : null
   const windowManual = preview !== null && preview.source_kind === 'systembolaget' && state !== 'unknown' && !editingWindow
   const fromVivino = preview !== null && preview.source_kind === 'manual' && preview.vivino_url !== null && fetchedAt !== null
+  // Fönstret ändrat baklänges i Lägg till: spara inte en rad som säger 2030 till 2020.
+  const backwards = preview !== null && preview.drink_from !== null && preview.drink_to !== null && preview.drink_to < preview.drink_from
   const idle = !preview && manual === null && scan === null && found === null && box === null && query.trim() === ''
 
   return (
@@ -380,6 +382,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
                       <Pill state={state ?? 'unknown'} large from={preview.drink_from} to={preview.drink_to} />
                     </div>
                   )}
+                  {backwards && <div className="fl-error">{S.badWindow}</div>}
                 </div>
               </>
             )}
@@ -402,7 +405,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
                 {dup.owned ? S.add.dupOwned(dup.count, dup.kind === 'spirit' ? S.nav.bar : S.nav.cellar, dup.open_level !== null) : S.add.dupWished}
               </div>
               {dup.owned ? (
-                <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null} onClick={() => addToExisting(dup)}>
+                <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null || backwards} onClick={() => addToExisting(dup)}>
                   {busy === 'save' ? S.add.saving : S.add.dupMore}
                 </button>
               ) : (
@@ -416,10 +419,10 @@ export function Add({ q: asked = '' }: { q?: string }) {
             </div>
           ) : (
             <div className="fl-add__actions">
-              <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null} onClick={() => save(false)}>
+              <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null || backwards} onClick={() => save(false)}>
                 {busy === 'save' ? S.add.saving : S.add.toWishlist}
               </button>
-              <button className="fl-btn fl-btn--secondary" type="button" disabled={busy !== null} onClick={() => save(true)}>
+              <button className="fl-btn fl-btn--secondary" type="button" disabled={busy !== null || backwards} onClick={() => save(true)}>
                 {preview.kind === 'spirit' ? S.add.toBar : S.add.toCellar}
               </button>
             </div>

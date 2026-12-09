@@ -284,7 +284,8 @@ function Timeline({ from, to }: { from: number; to: number }) {
 type Field = keyof typeof S.detail.fields
 const TEXTAREAS: ReadonlyArray<Field> = ['food', 'note', 'taste']
 const NUMBERS: ReadonlyArray<Field> = ['vintage', 'alcohol', 'volume', 'drink_from', 'drink_to', 'decant_hours', 'price_paid', 'rating']
-const WINE_ONLY: ReadonlyArray<Field> = ['drink_from', 'drink_to', 'decant_hours', 'grapes', 'vintage', 'vivino_url']
+const YEARS: ReadonlyArray<Field> = ['vintage', 'drink_from', 'drink_to']
+const WINE_ONLY:ReadonlyArray<Field> = ['drink_from', 'drink_to', 'decant_hours', 'grapes', 'vintage', 'vivino_url']
 /** Vivino täcker vinets betyg, så det egna betygsfältet är bara till för sprit och öl. */
 const RATING_ONLY: ReadonlyArray<Field> = ['rating', 'rating_url']
 /** Samma tak som servern (shared/sanitize.ts): ett längre namn sparades av gästen men nekades kontot med 400. */
@@ -318,13 +319,26 @@ export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save }:
   const [values, setValues] = useState(initial)
   const fields = (Object.keys(S.detail.fields) as Field[]).filter((f) => (drink.kind === 'wine' || !WINE_ONLY.includes(f)) && (drink.kind !== 'wine' || !RATING_ONLY.includes(f)))
 
+  /** Felet i ett sifferfält, eller null. Ett tal är inte nog: "2019,5" blev årgången 2019.5 och betyget 9 "★ 9" (2026-12-09). */
+  function problem(f: Field): string | null {
+    if (!NUMBERS.includes(f)) return null
+    if (!isDecimal(values[f])) return S.badNumber
+    const n = parseDecimal(values[f])
+    if (n === null) return null
+    if (YEARS.includes(f) && (!Number.isInteger(n) || n < 1000 || n > 9999)) return S.badYear
+    if (f === 'rating' && (n < 1 || n > 5)) return S.badRating
+    if (f === 'alcohol' && n > 100) return S.badAlcohol
+    if (f === 'drink_to' && isDecimal(values.drink_from) && n < (parseDecimal(values.drink_from) ?? n)) return S.badWindow
+    return null
+  }
+
   function submit(form: HTMLFormElement) {
     // "1 299" blev NaN och sparades som tomt (2026-11-24): ett sifferfält som inte är ett tal stoppar nu sparningen.
-    const bad = fields.find((f) => NUMBERS.includes(f) && !isDecimal(values[f]))
+    const bad = fields.find((f) => problem(f) !== null)
     if (bad) {
       const input = form.elements.namedItem(bad)
       if (input instanceof HTMLInputElement) {
-        input.setCustomValidity(S.badNumber)
+        input.setCustomValidity(problem(bad)!)
         input.reportValidity()
       }
       return
@@ -355,7 +369,8 @@ export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save }:
               <textarea className="fl-input fl-edit__area" rows={3} maxLength={LONG_TEXT_MAX} value={values[f]} onChange={(e) => setValues({ ...values, [f]: e.target.value })} />
             ) : (
               <input className="fl-input" name={f} required={f === 'name'} maxLength={URLS.includes(f) ? URL_MAX : TEXT_MAX} inputMode={NUMBERS.includes(f) ? 'decimal' : undefined} value={values[f]} onChange={(e) => {
-                  e.target.setCustomValidity('')
+                  // Alla fält, inte bara det här: Drick till bär felet när det är Drick från som rättas.
+                  e.target.form?.querySelectorAll('input').forEach((i) => i.setCustomValidity(''))
                   setValues({ ...values, [f]: e.target.value })
                 }} />
             )}

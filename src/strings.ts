@@ -269,6 +269,11 @@ export const S = {
   },
   /** Ett sifferfält med något annat än ett tal i (Ändra, Köpt-arket). */
   badNumber: 'Skriv ett tal, till exempel 1 299 eller 13,5.',
+  /** Ett tal som inte går ihop: årgång med decimal, betyg 9, drickfönster baklänges (Ändra, Skriv in själv, Lägg till). */
+  badYear: 'Skriv ett år, till exempel 2019.',
+  badRating: 'Skriv ett betyg från 1 till 5.',
+  badAlcohol: 'Skriv en halt från 0 till 100.',
+  badWindow: 'Drick till kan inte vara före Drick från.',
   detail: {
     serving: 'Servering',
     decant: 'Karaffering',
