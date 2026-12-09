@@ -254,6 +254,15 @@ function Timeline({ from, to }: { from: number; to: number }) {
   const now = new Date()
   const today = now.getFullYear() + (now.getMonth() + 0.5) / 12
   const pos = (year: number) => Math.min(100, Math.max(0, ((year - start) / total) * 100))
+  // "i dag" står där dagen hör hemma bland åren: före fönstret för ett vin som ska vänta, efter för ett som passerat.
+  // Ett år räknas till och med sista dagen, därför jämförs "till" som året efter.
+  const labels = [
+    { key: 'start', at: start, text: String(start) },
+    { key: 'from', at: from, text: String(from) },
+    { key: 'now', at: today, text: S.detail.today, now: true },
+    { key: 'to', at: to + 1, text: String(to) },
+    { key: 'end', at: end + 1, text: String(end) },
+  ].sort((a, b) => a.at - b.at)
   return (
     <div className="fl-timeline">
       <div className="fl-timeline__bar">
@@ -262,11 +271,11 @@ function Timeline({ from, to }: { from: number; to: number }) {
         <div className="fl-timeline__today" style={{ left: `${pos(today)}%` }} />
       </div>
       <div className="fl-timeline__labels">
-        <span>{start}</span>
-        <span>{from}</span>
-        <span className="fl-timeline__now">{S.detail.today}</span>
-        <span>{to}</span>
-        <span>{end}</span>
+        {labels.map((l) => (
+          <span key={l.key} className={l.now ? 'fl-timeline__now' : undefined}>
+            {l.text}
+          </span>
+        ))}
       </div>
     </div>
   )
