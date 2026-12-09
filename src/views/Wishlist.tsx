@@ -7,7 +7,7 @@ import { Locked } from '../components/Locked.tsx'
 import { checkStock, hasStock, StorePicker, stockText, useSavedStore } from '../components/Stock.tsx'
 import { IconArrow, IconExternal, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
 import { usePersisted } from '../persist.ts'
-import { compare, DEFAULT_DIR, type SortDir, type SortKey } from '../sort.ts'
+import { compare, DEFAULT_DIR, priceOf, type SortDir, type SortKey } from '../sort.ts'
 import { useBulkActions, useStore } from '../store.tsx'
 import { S } from '../strings.ts'
 import { Bottle } from './Add.tsx'
@@ -225,7 +225,7 @@ export function Wishlist() {
 
 function WishRow({ drink, stock, onBuy }: { drink: Drink; stock: Stock | null; onBuy: () => void }) {
   const gone = drink.availability === 'discontinued' || drink.availability === 'sold_out'
-  const price = drink.price_current ?? drink.price_paid
+  const price = priceOf(drink)
   const source = drink.source_kind === 'systembolaget' ? availabilityText(drink) : drink.source_kind === 'caviste' ? S.wishlist.availability.unknown : null
   // Numret är en länk till produktsidan: där minns Systembolaget din valda butik, så lagret för den syns direkt.
   const number = drink.source_id ? (drink.source_kind === 'systembolaget' ? `${S.wishlist.number} ${articleNo(drink.source_id)}` : drink.source_kind === 'caviste' ? `CAV ${drink.source_id}` : null) : null
@@ -270,7 +270,7 @@ function BoughtSheet({ drink, onCancel, onConfirm }: { drink: Drink; onCancel: (
   const ref = useRef<HTMLDialogElement>(null)
   const [count, setCount] = useState(1)
   // Raden visar dagspriset, annars det inskrivna priset; arket förifyller samma, så en egen rads pris inte nollas vid Köpt.
-  const [price, setPrice] = useState(decimalText(drink.price_current ?? drink.price_paid))
+  const [price, setPrice] = useState(decimalText(priceOf(drink)))
   const spirit = drink.kind === 'spirit'
   const priceOk = isDecimal(price)
 

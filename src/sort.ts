@@ -4,9 +4,12 @@ import type { Drink } from '../shared/types.ts'
 export type SortKey = 'name' | 'vintage' | 'category' | 'country' | 'region' | 'grapes' | 'count' | 'price' | 'total' | 'windowEnd' | 'serve_temp' | 'decant' | 'food' | 'vivino' | 'open_level' | 'lastDrunk'
 export type SortDir = 'asc' | 'desc'
 
-/** Priset en rad räknas på: inköpspris, annars dagspris. */
+/**
+ * Priset en rad räknas på. Ägd: inköpspris, annars dagspris. Önskad: dagspris, annars det inskrivna priset,
+ * så en rad som legat i Källaren sorteras och visas på vad den kostar nu, inte vad den kostade då.
+ */
 export function priceOf(d: Drink): number | null {
-  return d.price_paid ?? d.price_current
+  return d.owned ? (d.price_paid ?? d.price_current) : (d.price_current ?? d.price_paid)
 }
 
 /** Vad raden är värd: antal gånger pris. Rader utan pris räknas som noll i summor. */

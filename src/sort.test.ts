@@ -13,6 +13,10 @@ describe('sortering (beslut 28)', () => {
     expect([...rows].sort(compare('price', 'desc')).map((d) => d.name)).toEqual(['Anna', 'Ärla', 'Örjan'])
     expect([...rows].sort(compare('price', 'asc')).map((d) => d.name)).toEqual(['Örjan', 'Ärla', 'Anna'])
   })
+  it('önskad rad räknas på dagspriset, inköpspriset bara som reserv', () => {
+    const wished = [drink({ name: 'gammal', owned: false, price_paid: 300, price_current: 250 }), drink({ name: 'egen', owned: false, price_paid: 260 })]
+    expect([...wished].sort(compare('price', 'asc')).map((d) => d.name)).toEqual(['gammal', 'egen'])
+  })
   it('svensk bokstavsordning', () => {
     expect([...rows].sort(compare('name', 'asc')).map((d) => d.name)).toEqual(['Anna', 'Ärla', 'Örjan'])
   })
