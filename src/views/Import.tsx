@@ -32,6 +32,11 @@ function destsFor(kind: Kind): Dest[] {
   return kind === 'spirit' ? ['wishlist', 'bar'] : ['wishlist', 'cellar']
 }
 
+/** Målet som går för typen: Källaren för sprit blir Barskåpet och tvärtom. Typen är Systembolagets när numret hittats, annars AI:ns. */
+function fit(kind: Kind, dest: Dest): Dest {
+  return destsFor(kind).includes(dest) ? dest : dest === 'cellar' ? 'bar' : 'cellar'
+}
+
 export function Import() {
   const { add, remove, setUndo } = useStore()
   // Det inklistrade svaret överlever en omladdning (Zeigarnik, UX-audit 2026-11-24) och töms när importen sparats.
@@ -80,7 +85,7 @@ export function Import() {
           } catch {
             preview = null
           }
-          setRows((list) => list?.map((x) => (x.key === row.key ? { ...x, preview, status: preview ? 'found' : 'notfound' } : x)) ?? null)
+          setRows((list) => list?.map((x) => (x.key === row.key ? { ...x, preview, status: preview ? 'found' : 'notfound', dest: fit(preview?.kind ?? x.input.kind, x.dest) } : x)) ?? null)
         }
       }
       await Promise.all([worker(), worker(), worker(), worker()])
@@ -92,7 +97,7 @@ export function Import() {
   }
 
   function allTo(dest: Dest) {
-    setRows((list) => list?.map((r) => ({ ...r, dest: destsFor(r.input.kind).includes(dest) ? dest : dest === 'cellar' ? 'bar' : dest === 'bar' ? 'cellar' : dest })) ?? null)
+    setRows((list) => list?.map((r) => ({ ...r, dest: fit(r.preview?.kind ?? r.input.kind, dest) })) ?? null)
   }
 
   async function importAll() {
@@ -186,7 +191,7 @@ export function Import() {
                   return (
                     <tr key={r.key} className={r.include ? undefined : 'fl-table__row--muted'}>
                       <td>
-                        <input type="checkbox" checked={r.include} onChange={(e) => update(r.key, { include: e.target.checked })} />
+                        <input type="checkbox" checked={r.include} aria-label={S.import.includeOne(name)} onChange={(e) => update(r.key, { include: e.target.checked })} />
                       </td>
                       <td>
                         <Bottle url={p?.image_url ?? null} size="sm" />
@@ -197,7 +202,7 @@ export function Import() {
                       </td>
                       <td className="fl-table__num">{price !== null ? kr(price) : ''}</td>
                       <td>
-                        <select className="fl-chip fl-chip--select fl-chip--xs" value={r.dest} onChange={(e) => update(r.key, { dest: e.target.value as Dest })}>
+                        <select className="fl-chip fl-chip--select fl-chip--xs" value={r.dest} aria-label={S.import.toOne(name)} onChange={(e) => update(r.key, { dest: e.target.value as Dest })}>
                           {destsFor(p?.kind ?? r.input.kind).map((d) => (
                             <option key={d} value={d}>
                               {S.import.dest[d]}
@@ -206,7 +211,7 @@ export function Import() {
                         </select>
                       </td>
                       <td className="fl-table__num">
-                        <input className="fl-input fl-import__count" inputMode="numeric" value={r.count} disabled={r.dest === 'wishlist'} onChange={(e) => update(r.key, { count: Math.max(1, Number(e.target.value) || 1) })} />
+                        <input className="fl-input fl-import__count" inputMode="numeric" value={r.count} aria-label={S.import.countOne(name)} disabled={r.dest === 'wishlist'} onChange={(e) => update(r.key, { count: Math.max(1, Number(e.target.value) || 1) })} />
                       </td>
                       <td className="fl-small fl-muted">{S.import.status[r.status]}</td>
                     </tr>
