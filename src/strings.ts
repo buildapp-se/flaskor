@@ -288,7 +288,8 @@ export const S = {
     boughtMore: 'Köpte fler',
     pricePaid: 'Inköpspris',
     priceCurrent: 'Dagens pris',
-    bought: 'Köpt',
+    /** Radens skapelsedag: en rad köpt från Önskelistan skapades när den önskades, så "Köpt" gav fel datum (2026-12-09). */
+    added: 'Tillagd',
     number: 'Artikelnummer',
     availability: 'Tillgänglighet',
     checked: 'Kollat',

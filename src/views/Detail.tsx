@@ -166,7 +166,7 @@ export function Detail({ id }: { id: number }) {
         <div className="fl-card fl-detail__prices">
           {drink.price_paid !== null && <Line label={S.detail.pricePaid} value={kr(drink.price_paid)} strong />}
           {drink.price_current !== null && <Line label={S.detail.priceCurrent} value={kr(drink.price_current)} strong />}
-          {drink.owned && <Line label={S.detail.bought} value={dateShort(drink.created_at)} />}
+          {drink.owned && <Line label={S.detail.added} value={dateShort(drink.created_at)} />}
           {drink.source_kind === 'systembolaget' && drink.source_id && <Line label={S.detail.number} value={articleNo(drink.source_id)} />}
           {drink.source_kind === 'systembolaget' && drink.availability !== 'unknown' && <Line label={S.detail.availability} value={availabilityText(drink)} />}
           {drink.price_checked_at && <Line label={S.detail.checked} value={dateShort(drink.price_checked_at)} />}
