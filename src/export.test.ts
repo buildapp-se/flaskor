@@ -9,7 +9,7 @@ describe('CSV för svensk Excel', () => {
     expect(csv.startsWith('﻿Typ;Namn;')).toBe(true)
     const row = csv.split('\r\n')[1]!
     expect(row).toContain('Vin;"Château ""Le"" Pin; Pomerol";')
-    expect(row).toContain(';ja;2;1299,5;')
+    expect(row).toContain(';ja;2;;1299,5;')
     expect(row).toContain(';13,5;')
     expect(row).toContain('"rad ett\nrad två"')
   })
@@ -40,7 +40,14 @@ describe('CSV för svensk Excel', () => {
   it('innehåller alla förväntade kolumner i headern', () => {
     const csv = toCsv([])
     const header = csv.split('\r\n')[0]!
-    expect(header).toBe('﻿Typ;Namn;Producent;Årgång;Land;Region;Kategori;Druvor;Hemma;Antal;Inköpspris;Dagspris;Volym (ml);Alkohol (%);Drick från;Drick till;Servering;Karaffering (h);Mat;Kommentar;Betyg;Senast drucken;Antal avsmakningar;Källa;Artikelnummer;Länk')
+    expect(header).toBe('﻿Typ;Namn;Producent;Årgång;Land;Region;Kategori;Druvor;Hemma;Antal;Öppnad;Inköpspris;Dagspris;Volym (ml);Alkohol (%);Drick från;Drick till;Servering;Karaffering (h);Mat;Kommentar;Eget betyg;Vivino-betyg;Senast drucken;Antal avsmakningar;Källa;Artikelnummer;Länk')
+  })
+  // Nattpass 6, 2026-12-09: CSV:n tappade den öppnade flaskan i Barskåpet och det egna betyget när Vivino också hade ett.
+  it('tar med öppnad nivå och båda betygen', () => {
+    const csv = toCsv([{ ...blankDrink('spirit'), owned: true, count: 1, open_level: 2, rating: 5, vivino_rating: 3.8 }])
+    const row = csv.split('\r\n')[1]!
+    expect(row).toContain(';ja;1;Halv;')
+    expect(row).toContain(';5;3,8;')
   })
   it('översätter dryckestyp', () => {
     expect(toCsv([blankDrink('wine')])).toContain('\r\nVin;')
@@ -76,14 +83,14 @@ describe('CSV för svensk Excel', () => {
     const csv = toCsv([d])
     const row = csv.split('\r\n')[1]!
     const fields = row.split(';')
-    expect(fields[11]).toBe('349,5')
-    expect(fields[12]).toBe('750')
-    expect(fields[14]).toBe('2024')
-    expect(fields[15]).toBe('2032')
-    expect(fields[16]).toBe('16-18°C')
-    expect(fields[17]).toBe('2,5')
-    expect(fields[18]).toBe('Lammracks')
-    expect(fields[21]).toBe('2026-05-15')
+    expect(fields[12]).toBe('349,5')
+    expect(fields[13]).toBe('750')
+    expect(fields[15]).toBe('2024')
+    expect(fields[16]).toBe('2032')
+    expect(fields[17]).toBe('16-18°C')
+    expect(fields[18]).toBe('2,5')
+    expect(fields[19]).toBe('Lammracks')
+    expect(fields[23]).toBe('2026-05-15')
   })
   it('exporterar antal avsmakningar, källa, artikelnummer och länk', () => {
     const d = {
@@ -96,15 +103,16 @@ describe('CSV för svensk Excel', () => {
     const csv = toCsv([d])
     const row = csv.split('\r\n')[1]!
     const fields = row.split(';')
-    expect(fields[22]).toBe('3')
-    expect(fields[23]).toBe('Systembolaget')
-    expect(fields[24]).toBe('71234')
-    expect(fields[25]).toBe('https://www.systembolaget.se/produkt/vin/71234/')
+    expect(fields[24]).toBe('3')
+    expect(fields[25]).toBe('Systembolaget')
+    expect(fields[26]).toBe('71234')
+    expect(fields[27]).toBe('https://www.systembolaget.se/produkt/vin/71234/')
   })
-  it('prioriterar vivino_rating framför rating', () => {
-    expect(toCsv([{ ...blankDrink('wine'), vivino_rating: 4.5, rating: null }])).toContain(';4,5;')
-    expect(toCsv([{ ...blankDrink('wine'), vivino_rating: null, rating: 3 }])).toContain(';3;')
-    expect(toCsv([{ ...blankDrink('wine'), vivino_rating: 4.5, rating: 3 }])).toContain(';4,5;')
+  it('skriver eget betyg och Vivino-betyg i var sin kolumn', () => {
+    const fields = (d: Partial<ReturnType<typeof blankDrink>>) => toCsv([{ ...blankDrink('wine'), ...d }]).split('\r\n')[1]!.split(';').slice(21, 23)
+    expect(fields({ vivino_rating: 4.5, rating: null })).toEqual(['', '4,5'])
+    expect(fields({ vivino_rating: null, rating: 3 })).toEqual(['3', ''])
+    expect(fields({ vivino_rating: 4.5, rating: 3 })).toEqual(['3', '4,5'])
   })
   it('översätter falskt till nej', () => {
     expect(toCsv([{ ...blankDrink('wine'), owned: false }])).toContain(';nej;')

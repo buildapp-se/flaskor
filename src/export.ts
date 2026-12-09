@@ -1,6 +1,7 @@
 import { FatalError } from '../shared/errors.ts'
 import { sanitize, sanitizeTasting } from '../shared/sanitize.ts'
 import type { Drink, ExportData, ImportItem } from '../shared/types.ts'
+import { S } from './strings.ts'
 
 // Exportera data (2026-09-15): hela listan som JSON (allt, även loggen) eller CSV (en rad per flaska, för Excel).
 // CSV:n skrivs för svensk Excel: semikolon mellan fälten, decimalkomma och en BOM så å, ä och ö läses rätt.
@@ -18,6 +19,7 @@ const COLUMNS: ReadonlyArray<Column> = [
   ['Druvor', (d) => d.grapes],
   ['Hemma', (d) => d.owned],
   ['Antal', (d) => d.count],
+  ['Öppnad', (d) => (d.open_level === null ? null : S.bar.level[d.open_level])],
   ['Inköpspris', (d) => d.price_paid],
   ['Dagspris', (d) => d.price_current],
   ['Volym (ml)', (d) => d.volume_ml],
@@ -28,7 +30,8 @@ const COLUMNS: ReadonlyArray<Column> = [
   ['Karaffering (h)', (d) => d.decant_hours],
   ['Mat', (d) => d.food],
   ['Kommentar', (d) => d.note],
-  ['Betyg', (d) => d.vivino_rating ?? d.rating],
+  ['Eget betyg', (d) => d.rating],
+  ['Vivino-betyg', (d) => d.vivino_rating],
   ['Senast drucken', (d) => d.last_drunk_on],
   ['Antal avsmakningar', (d) => d.tasting_count],
   ['Källa', (d) => ({ systembolaget: 'Systembolaget', caviste: 'Caviste', manual: 'Egen' })[d.source_kind]],
