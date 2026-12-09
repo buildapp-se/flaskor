@@ -287,7 +287,8 @@ function BoughtSheet({ drink, onCancel, onConfirm }: { drink: Drink; onCancel: (
           <div className="fl-small fl-muted">{spirit ? S.wishlist.sheet.toBar : S.wishlist.sheet.toCellar}</div>
         </div>
         <div className="fl-sheet__fields">
-          <label className="fl-field">
+          {/* Inte en label: en label skickar sina klick till första knappen i den, så ett tryck på "Antal" tog bort en flaska. */}
+          <div className="fl-field">
             <span className="fl-label">{S.wishlist.sheet.count}</span>
             <div className="fl-counter">
               <button type="button" onClick={() => setCount((c) => Math.max(1, c - 1))} aria-label={S.wishlist.sheet.fewer}>
@@ -298,7 +299,7 @@ function BoughtSheet({ drink, onCancel, onConfirm }: { drink: Drink; onCancel: (
                 <IconPlus />
               </button>
             </div>
-          </label>
+          </div>
           <label className="fl-field">
             <span className="fl-label">{S.wishlist.sheet.price}</span>
             <div className="fl-money">
