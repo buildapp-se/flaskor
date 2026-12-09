@@ -52,6 +52,8 @@ export function Tastings({ drinkId }: { drinkId: number }) {
   }, [drinkId, backend])
 
   async function save() {
+    // Också i koden: WebKit struntar i datumfältets max vid sparning, och 1 jan 2099 hamnade överst i loggen.
+    if (date > today()) return setError(S.tasting.future)
     setBusy(true)
     setError(null)
     try {
@@ -103,7 +105,7 @@ export function Tastings({ drinkId }: { drinkId: number }) {
         >
           <label className="fl-field">
             <span className="fl-label">{S.tasting.date}</span>
-            <input className="fl-input" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+            <input className="fl-input" type="date" required max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           <div className="fl-field">
             <span className="fl-label">{S.tasting.rating}</span>
