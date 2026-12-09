@@ -462,6 +462,11 @@ p {
 }
 
 @media (max-width: 899px) {
+  /* Tab-fokus ska inte hamna under bottennavigeringen (WCAG 2.4.11): sidan rullar så det fokuserade står ovanför den.
+     ponytail: fast höjd, navigeringen är cirka 77 px; vid 200 % text blir den högre än marginalen. */
+  html {
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
   .fl-app {
     display: flex;
     flex-direction: column;
