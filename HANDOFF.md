@@ -4,7 +4,7 @@ status: active
 currentGoal: "Sipdeck-kopplingen (ADR 0001) är live i båda apparna sedan 2026-10-06, ägar-QA återstår."
 nextAction: "Ägar-QA med riktiga inloggningar, sju punkter under rubriken 2026-10-06. Workern deployad 2026-11-03 med nattjobbets stämpling vid serverfel (`bef05ba`, version a4d5f029, `/health` 200); att nattjobbet inte fastnar syns först efter nästa körning."
 blockers: []
-reviewedAt: 2026-12-09
+reviewedAt: 2026-12-11
 ---
 **2026-12-09, nattpass 6 (worktree `C:/dev/_wt/flaskor-1209f`, gren `natt12/2026-12-09`).** Passet dog vid en hård omstart kl. 14.20 efter en rättning, belägg i BACKLOG §Nattpass 6, 2026-12-09: CSV-exporten har Eget betyg, Vivino-betyg och Öppnad i stället för ett sammanslaget Betyg (`a7d9ead`). Bara klientkod, Workern orörd. Pushad till `main` före omstarten, Pages-körning 48312774956 grön. Vid återupptagningen: `npm run check`-stegen gröna (305 + 113 tester med `--testTimeout=30000`, torrdeploy), live-bundeln `index-B7fi66b8.js` innehåller de nya kolumnerna. Inte provat: den nedladdade filen i en riktig webbläsare. Klar.
 
@@ -480,3 +480,8 @@ Historisk restlista; aktuell byggöverlämning finns överst och i BACKLOG §Fla
 ## Granskning 2026-09-16
 
 Cross-project audit run from elwyn-dash (session 5 in the daily note). Results written to `## Audits` in CONTEXT.md, findings appended to BACKLOG.md under `## Granskning 2026-09-16`. Headers on buildapp.se and the TLS grade are zone-level and are fixed once in Cloudflare, not here. OWASP by a read-only subagent, 17 live requests, findings in BACKLOG P2 and P3.
+
+## 2026-12-11, utläggsregeln
+
+- Mönstret "Patrik kör `! npm run db:migrate:remote`" i avsnittet 2026-09-13 ovan gäller inte längre. Agenten kör själv `npm run db:migrate:remote` och sedan `npx wrangler deploy` för Workern; webbappen läggs ut av `deploy.yml` (GitHub Pages) vid push till `main`. Stoppar auto-läget migreringen är ändringen inte klar: skriv det överst i svaret.
+- Beroendeuppdateringen 2026-10-17 ("lokalt committad, inte pushad") ligger på `main` sedan länge (typescript 7, vite-plugin-pwa 2). Workern är utlagd 2026-12-03 kl. 11.14 och inget i `worker/` har ändrats sedan.
