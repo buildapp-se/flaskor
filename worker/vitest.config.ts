@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-pool-workers'
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
 
 // Testerna kör i riktig workerd mot en lokal D1 med samma migreringar som i molnet.

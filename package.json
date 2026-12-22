@@ -28,7 +28,7 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@types/node": "^26.6.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
@@ -36,16 +36,10 @@
     "typescript": "^7.0.2",
     "vite": "^8.2.0",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "wrangler": "^4.164.0"
   },
   "overrides": {
-    "@cloudflare/vitest-pool-workers": {
-      "wrangler": "4.153.0",
-      "miniflare": "5.20261023.0-beta",
-      "zod": "4.6.7",
-      "ws": "8.23.1"
-    },
     "workbox-build": {
       "glob": "15.0.10"
     }
