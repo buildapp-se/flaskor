@@ -14,7 +14,7 @@ const FRESH_HOURS = 36
 const ROWS_PER_STATEMENT = 20
 const MAX_ROWS_PER_CALL = 1000
 /** Bundna parametrar per sats: D1:s tak är 100. */
-const NUMBERS_PER_DELETE = 100
+const NUMBERS_PER_STATEMENT = 100
 
 /** Dumpen kommer från en tredje parts server: text kapas och id:n måste vara siffror (OWASP 2026-10-16, A08). */
 const DUMP_TEXT_MAX = 1_000
@@ -118,8 +118,8 @@ export async function finishAssortment(db: D1Database, run: string, numbers: unk
   const { results } = await db.prepare('SELECT number FROM sb_product').all<{ number: string }>()
   const stale = results.map((r) => r.number).filter((n) => !keep.has(n))
   const deletes: D1PreparedStatement[] = []
-  for (let i = 0; i < stale.length; i += NUMBERS_PER_DELETE) {
-    const slice = stale.slice(i, i + NUMBERS_PER_DELETE)
+  for (let i = 0; i < stale.length; i += NUMBERS_PER_STATEMENT) {
+    const slice = stale.slice(i, i + NUMBERS_PER_STATEMENT)
     deletes.push(db.prepare(`DELETE FROM sb_product WHERE number IN (${slice.map(() => '?').join(', ')})`).bind(...slice))
   }
   if (deletes.length > 0) await db.batch(deletes)
@@ -149,6 +149,18 @@ export async function getMirrored(db: D1Database, number: string): Promise<Produ
   const row = await db.prepare('SELECT json FROM sb_product WHERE number = ?').bind(number).first<{ json: string }>()
   if (!row) throw new NotFoundError(`product ${number} not in mirror`)
   return JSON.parse(row.json) as Product
+}
+
+/** Nattens uppslag: alla nummer i ett D1-anrop. Nummer som spegeln saknar finns inte i svaret. */
+export async function getMirroredMany(db: D1Database, numbers: string[]): Promise<Map<string, Product>> {
+  const statements: D1PreparedStatement[] = []
+  for (let i = 0; i < numbers.length; i += NUMBERS_PER_STATEMENT) {
+    const slice = numbers.slice(i, i + NUMBERS_PER_STATEMENT)
+    statements.push(db.prepare(`SELECT number, json FROM sb_product WHERE number IN (${slice.map(() => '?').join(', ')})`).bind(...slice))
+  }
+  if (statements.length === 0) return new Map()
+  const results = await db.batch<{ number: string; json: string }>(statements)
+  return new Map(results.flatMap((r) => r.results).map((r) => [r.number, JSON.parse(r.json) as Product]))
 }
 
 /** Samma form som Systembolagets sök ger, så klienten inte ser skillnad på källa. */

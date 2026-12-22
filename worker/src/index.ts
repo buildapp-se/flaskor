@@ -2,10 +2,10 @@ import { FatalError, NotFoundError, TransientError } from '../../shared/errors.t
 import type { AssortmentChunk, AssortmentResult } from '../../shared/assortment.ts'
 import { IMPORT_WEIGHT_MAX, type Candidate, type Drink, type DrinkPatch, type LabelGuess, type Preview, type ScanResult, type Stock, type Tasting } from '../../shared/types.ts'
 import { authenticate, type Identity } from './auth.ts'
-import { finishAssortment, getMirrored, isFresh, searchMirror, upsertAssortment } from './assortment.ts'
+import { finishAssortment, getMirrored, getMirroredMany, isFresh, searchMirror, upsertAssortment } from './assortment.ts'
 import { cached } from './cache.ts'
 import { fetchCaviste, parseCavistePage, parseCavisteUrl } from './caviste.ts'
-import { deleteDrink, deleteTasting, exportHousehold, getDrink, importDrinks, insertDrink, insertTasting, listAllDrinks, listDrinks, listTastings, sanitize, sanitizeTasting, updateDrink } from './db.ts'
+import { deleteDrink, deleteTasting, exportHousehold, getDrink, importDrinks, insertDrink, insertTasting, listAllDrinks, listDrinks, listTastings, sanitize, sanitizeTasting, updateDrink, updateDrinks } from './db.ts'
 import { deleteAccount, getAccount, householdOf, joinHousehold, renameHousehold } from './household.ts'
 import { findByEan, labelImage, normalizeEan, queries, rank, readLabel, searchOnce, searchProducts, validEan } from './scan.ts'
 import { authenticateSipdeck, createCode, linkedBottles, LinkError, listLinks, redeemCode, revokeLink, unlinkSelf } from './sipdeck.ts'
@@ -435,16 +435,6 @@ async function scanSearchOrMirror(guess: LabelGuess, env: GateEnv): Promise<Cand
   return rounds.flat().filter((c) => !seen.has(c.number) && seen.add(c.number))
 }
 
-/** Radens färska värden ur spegeln, eller null när spegeln inte känner numret (då får produktsidan avgöra om varan finns). */
-async function mirroredFresh(db: D1Database, number: string): Promise<Fresh | null> {
-  try {
-    return { gone: false, preview: toPreview(await getMirrored(db, number)) }
-  } catch (error) {
-    if (error instanceof NotFoundError) return null
-    throw error
-  }
-}
-
 function refreshPatch(fresh: Fresh, drink: Drink): DrinkPatch {
   const price_checked_at = new Date().toISOString()
   if (fresh.gone) return { availability: 'discontinued', price_checked_at }
@@ -482,18 +472,22 @@ export async function refreshAll(db: D1Database, _proof: { kind: 'service' }): P
   const numbered = drinks.filter((d) => d.source_kind === 'systembolaget' && d.source_id && /^\d{1,12}$/.test(d.source_id))
   for (const d of fairOrder(numbered, (r) => r.price_checked_at)) byNumber.set(d.source_id!, [...(byNumber.get(d.source_id!) ?? []), d])
   // Spegeln svarar för alla rader den känner, utan en enda produktsida; bara resten räknas mot taket (beslut 23).
-  const useMirror = await isFresh(db)
-  let refreshed = 0
-  let mirrored = 0
-  let failed = 0
-  let pages = 0
-  let written = 0
-  for (const [number, rows] of byNumber) {
+  // Uppslagen och skrivningarna går i klump (2026-12-23): ett D1-anrop per nummer och rad blev tusentals per natt.
+  const mirror = (await isFresh(db)) ? await getMirroredMany(db, [...byNumber.keys()]) : new Map<string, Product>()
+  const updates: Array<{ row: Drink; patch: DrinkPatch }> = []
+  for (const [number, product] of mirror) {
+    const fresh: Fresh = { gone: false, preview: toPreview(product) }
+    for (const row of byNumber.get(number) ?? []) {
+      const patch = refreshPatch(fresh, row)
+      if (!unchanged(patch, row)) updates.push({ row, patch })
+    }
+  }
+  let { written, failed } = await updateDrinks(db, updates)
+  let refreshed = mirror.size
+  // Resten tar en produktsida var, högst NIGHTLY_CAP per natt, och skrivs direkt så ett avbrott inte tappar dem.
+  for (const [number, rows] of [...byNumber].filter(([n]) => !mirror.has(n)).slice(0, NIGHTLY_CAP)) {
     try {
-      const fromMirror = useMirror ? await mirroredFresh(db, number) : null
-      if (!fromMirror && pages >= NIGHTLY_CAP) continue
-      if (!fromMirror) pages++
-      const fresh = fromMirror ?? (await fetchFresh(db, number))
+      const fresh = await fetchFresh(db, number)
       for (const row of rows) {
         const patch = refreshPatch(fresh, row)
         if (unchanged(patch, row)) continue
@@ -501,7 +495,6 @@ export async function refreshAll(db: D1Database, _proof: { kind: 'service' }): P
         written++
       }
       refreshed++
-      if (fromMirror) mirrored++
     } catch (error) {
       failed++
       console.error(`refresh ${number} failed`, error)
@@ -536,7 +529,7 @@ export async function refreshAll(db: D1Database, _proof: { kind: 'service' }): P
       }
     }
   }
-  return { refreshed, mirrored, failed, vivino, written }
+  return { refreshed, mirrored: mirror.size, failed, vivino, written }
 }
 
 /**

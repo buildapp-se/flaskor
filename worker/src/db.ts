@@ -122,16 +122,48 @@ export async function deleteDrink(db: D1Database, household: number, id: number)
   await db.prepare('DELETE FROM tasting WHERE drink_id = ?').bind(id).run()
 }
 
-export async function updateDrink(db: D1Database, household: number, id: number, patch: DrinkPatch): Promise<Drink> {
+function updateStatement(db: D1Database, household: number, id: number, patch: DrinkPatch): D1PreparedStatement {
   const keys = Object.keys(patch) as Array<keyof DrinkPatch>
-  if (keys.length === 0) return getDrink(db, household, id)
   const sets = [...keys.map((k) => `${k} = ?`), "updated_at = datetime('now')"].join(', ')
-  const values = [...keys.map((k) => patch[k] as unknown), id, household]
-  const row = await db.prepare(`UPDATE drink SET ${sets} WHERE id = ? AND household_id = ? RETURNING *`).bind(...values).first<Row>()
+  return db.prepare(`UPDATE drink SET ${sets} WHERE id = ? AND household_id = ? RETURNING *`).bind(...keys.map((k) => patch[k] as unknown), id, household)
+}
+
+export async function updateDrink(db: D1Database, household: number, id: number, patch: DrinkPatch): Promise<Drink> {
+  if (Object.keys(patch).length === 0) return getDrink(db, household, id)
+  const row = await updateStatement(db, household, id, patch).first<Row>()
   if (!row) throw new NotFoundError(`drink ${id} not found`)
   return rowToDrink(row)
 }
 
+const UPDATES_PER_BATCH = 100
+
+/**
+ * Nattens skrivningar, 100 rader per D1-anrop i stället för ett anrop per rad. En batch är en transaktion: faller den
+ * körs dess rader en och en, så en trasig rad inte tar de andra med sig. En rad som hunnit tas bort räknas inte.
+ */
+export async function updateDrinks(db: D1Database, updates: Array<{ row: Drink; patch: DrinkPatch }>): Promise<{ written: number; failed: number }> {
+  let written = 0
+  let failed = 0
+  for (let i = 0; i < updates.length; i += UPDATES_PER_BATCH) {
+    const slice = updates.slice(i, i + UPDATES_PER_BATCH)
+    try {
+      const results = await db.batch(slice.map(({ row, patch }) => updateStatement(db, row.household_id, row.id, patch)))
+      written += results.reduce((n, r) => n + r.results.length, 0)
+    } catch (error) {
+      console.error('batch update failed, retrying row by row', error)
+      for (const { row, patch } of slice) {
+        try {
+          await updateDrink(db, row.household_id, row.id, patch)
+          written++
+        } catch (rowError) {
+          failed++
+          console.error(`update of drink ${row.id} failed`, rowError)
+        }
+      }
+    }
+  }
+  return { written, failed }
+}
 
 // ── Drucken-logg (beslut 16) ─────────────────────────────────────────────────
 

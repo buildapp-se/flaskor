@@ -200,6 +200,40 @@ describe('natten ur spegeln (beslut 23)', () => {
     await env.DB.prepare("UPDATE drink SET price_checked_at = '2020-01-01T00:00:00.000Z' WHERE id = ?").bind(mirrored.id).run()
     expect(await refreshAll(env.DB, { kind: 'service' })).toMatchObject({ written: 1 })
   })
+  /** `n` öl med nummer 300001 och uppåt, alla med 141201:s spegelrad men eget nummer och priset lika med löpnumret. */
+  async function manyMirrored(n: number): Promise<void> {
+    await mirror(new Date().toISOString())
+    const series = 'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)'
+    await env.DB.batch([
+      env.DB.prepare(`${series} INSERT INTO sb_product (number, search, json, updated_at) SELECT CAST(300000 + i AS TEXT), search, json_set(json, '$.productNumber', CAST(300000 + i AS TEXT), '$.priceInclVat', i), updated_at FROM n, sb_product WHERE number = '141201'`).bind(n),
+      env.DB.prepare(`${series} INSERT INTO drink (household_id, kind, name, source_kind, source_id) SELECT 1, 'beer', 'x' || i, 'systembolaget', CAST(300000 + i AS TEXT) FROM n`).bind(n),
+    ])
+  }
+  const RIGHT_PRICE = "SELECT COUNT(*) AS n FROM drink WHERE price_current = CAST(source_id AS INTEGER) - 300000 AND availability = 'in_stock' AND price_checked_at IS NOT NULL"
+
+  it('250 rader kostar en handfull D1-anrop, inte ett per nummer och rad (BACKLOG 2026-11-24)', async () => {
+    await manyMirrored(250)
+    // En batch är ett anrop, en sats som körs utanför en batch är ett.
+    let calls = 0
+    const db = {
+      prepare: (sql: string) => (calls++, env.DB.prepare(sql)),
+      batch: (statements: D1PreparedStatement[]) => ((calls += 1 - statements.length), env.DB.batch(statements)),
+    } as D1Database
+    expect(await refreshAll(db, { kind: 'service' })).toEqual({ refreshed: 250, mirrored: 250, failed: 0, vivino: 0, written: 250 })
+    expect(await env.DB.prepare(RIGHT_PRICE).first('n')).toBe(250)
+    // Alla rader, spegelns stämpel, uppslaget och tre skrivningar om 100.
+    expect(calls).toBe(6)
+  })
+  it('en rad som databasen nekar tar inte med sig resten av sin batch', async () => {
+    await manyMirrored(5)
+    await env.DB.prepare("CREATE TRIGGER deny BEFORE UPDATE ON drink WHEN old.name = 'x3' BEGIN SELECT RAISE(ABORT, 'nej'); END").run()
+    try {
+      expect(await refreshAll(env.DB, { kind: 'service' })).toMatchObject({ failed: 1, written: 4 })
+    } finally {
+      await env.DB.prepare('DROP TRIGGER deny').run()
+    }
+    expect(await env.DB.prepare(RIGHT_PRICE).first('n')).toBe(4)
+  })
   it('gammal spegel går inte före produktsidan, men duger som reserv när sidan ligger nere', async () => {
     await mirror('2020-01-01T00:00:00.000Z')
     await api('POST', '/api/drinks', { kind: 'beer', name: 'ng', owned: false, source_kind: 'systembolaget', source_id: '141201', price_current: 1 })
