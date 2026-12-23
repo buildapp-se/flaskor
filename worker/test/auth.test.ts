@@ -80,6 +80,24 @@ describe('Firebase-token', () => {
     expect(legacy.drinks.some((d) => d.id === drink.id)).toBe(false)
   })
 
+  it('avsmakningar, uppdatering, lager och export når inte ett annat hushålls rader', async () => {
+    const a = await asUser()
+    const b = await asUser()
+    const mine = await (await a('POST', '/api/drinks', { kind: 'beer', name: 'A:s öl', owned: true, count: 1 })).json<{ id: number }>()
+    const theirs = await (await b('POST', '/api/drinks', { kind: 'beer', name: 'B:s öl', owned: true, count: 1 })).json<{ id: number }>()
+    const tasting = await (await a('POST', `/api/drinks/${mine.id}/tastings`, { drunk_on: '2026-12-01', rating: 5, note: 'Hemligt' })).json<{ id: number }>()
+    expect((await b('POST', `/api/drinks/${mine.id}/tastings`, { drunk_on: '2026-12-02', rating: 1 })).status).toBe(404)
+    expect((await b('DELETE', `/api/drinks/${mine.id}/tastings/${tasting.id}`)).status).toBe(404)
+    // Genvägen: en egen rad i adressen men någon annans avsmakning.
+    expect((await b('DELETE', `/api/drinks/${theirs.id}/tastings/${tasting.id}`)).status).toBe(404)
+    expect((await b('POST', `/api/drinks/${mine.id}/refresh`)).status).toBe(404)
+    expect((await b('GET', `/api/stock?store=0102&drink=${mine.id}`)).status).toBe(404)
+    const file = await (await b('GET', '/api/export')).json<{ drinks: Array<{ name: string }>; tastings: unknown[] }>()
+    expect(file.drinks.map((d) => d.name)).toEqual(['B:s öl'])
+    expect(file.tastings).toEqual([])
+    expect((await (await a('GET', `/api/drinks/${mine.id}/tastings`)).json<{ tastings: unknown[] }>()).tastings).toHaveLength(1)
+  })
+
   it('nattjobbet och spegelimporten nekas ett konto', async () => {
     const a = await asUser()
     expect((await a('POST', '/api/refresh-all')).status).toBe(403)
