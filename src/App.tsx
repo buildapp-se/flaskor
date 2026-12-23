@@ -6,6 +6,7 @@ import { localCount, uploadLocal } from './local.ts'
 import { valueOf } from './sort.ts'
 import { PATHS, useRoute } from './hash.ts'
 import { IconAccount, IconAdd, IconBar, IconCellar, IconWishlist, Logo } from './icons.tsx'
+import { currentSession } from './session.ts'
 import { StoreProvider, useStore } from './store.tsx'
 import { S } from './strings.ts'
 import { Account } from './views/Account.tsx'
@@ -64,7 +65,8 @@ function GateApp() {
 function SignedIn() {
   // undefined tills Firebase svarat, sedan användaren eller null.
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
-  const [ready, setReady] = useState(false)
+  // Vems uppstart som är klar. Inte en flagga: vid ett byte direkt från ett konto till ett annat gällde den gamla en rendering till.
+  const [readyFor, setReadyFor] = useState<string | null>(null)
   const [guest, setGuestState] = useState(() => readFlag(GUEST_KEY, localStorage))
   const setGuest = (on: boolean) => {
     writeFlag(GUEST_KEY, localStorage, on)
@@ -74,12 +76,17 @@ function SignedIn() {
 
   const uid = user?.emailVerified ? user.uid : null
   useEffect(() => {
-    setReady(false)
+    setReadyFor(null)
     if (uid === null) return
+    let stale = false
+    const session = currentSession()
     void (async () => {
       // Ett annat konto än senast i den här webbläsaren: den cachade listan är inte dess.
       try {
-        if (localStorage.getItem(UID_KEY) !== uid) localStorage.removeItem(CACHE_KEY)
+        const last = localStorage.getItem(UID_KEY)
+        if (last !== uid) localStorage.removeItem(CACHE_KEY)
+        // Importutkastet också, men inte en gästs: det följer med in i kontot.
+        if (last !== null && last !== uid) localStorage.removeItem('flaskor.importDraft')
         localStorage.setItem(UID_KEY, uid)
       } catch {
         /* cachen är en bekvämlighet */
@@ -91,13 +98,16 @@ function SignedIn() {
       writeFlag(GUEST_KEY, localStorage, false)
       if (localCount() > 0) {
         try {
-          if ((await api.listDrinks()).length === 0) await uploadLocal()
+          if ((await api.listDrinks()).length === 0 && !session.aborted) await uploadLocal()
         } catch (err) {
           console.error('lokala flaskor kunde inte laddas upp', err)
         }
       }
-      setReady(true)
+      if (!stale) setReadyFor(uid)
     })()
+    return () => {
+      stale = true
+    }
   }, [uid])
 
   if (user === undefined) return <div className="fl-gate fl-muted">{S.login.loading}</div>
@@ -111,7 +121,7 @@ function SignedIn() {
     return <Login onGuest={() => setGuest(true)} />
   }
   if (!user.emailVerified) return <Verify user={user} onVerified={setUser} />
-  if (!ready) return <div className="fl-gate fl-muted">{S.login.loading}</div>
+  if (readyFor !== uid) return <div className="fl-gate fl-muted">{S.login.loading}</div>
   return (
     <StoreProvider key={user.uid} onLocked={() => void signOutUser()}>
       <Shell />

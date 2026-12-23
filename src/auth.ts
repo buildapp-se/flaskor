@@ -1,4 +1,5 @@
 import { FIREBASE } from './config.ts'
+import { endSession } from './session.ts'
 
 /**
  * Firebase Auth laddad från Googles CDN vid behov, som i Beefcake, Grammat och Sipdeck. Inget npm-beroende:
@@ -58,9 +59,15 @@ function firebase(): Promise<{ auth: Auth; mod: AuthModule }> {
 export function subscribeToAuth(next: (user: AuthUser | null) => void): () => void {
   let unsubscribe: (() => void) | null = null
   let cancelled = false
+  let uid: string | null = null
   firebase()
     .then(({ auth, mod }) => {
-      if (!cancelled) unsubscribe = mod.onAuthStateChanged(auth, next)
+      if (!cancelled) unsubscribe = mod.onAuthStateChanged(auth, (user) => {
+        // Direkt, inte när React hunnit rita om: en väntande import får inte hinna göra ett anrop som nästa konto.
+        if ((user?.uid ?? null) !== uid) endSession()
+        uid = user?.uid ?? null
+        next(user)
+      })
     })
     .catch((err: unknown) => {
       console.error('Firebase kunde inte laddas:', err)
@@ -121,6 +128,7 @@ export async function signOutUser(): Promise<void> {
 }
 
 function forgetCellar(): void {
+  endSession()
   localStorage.removeItem('flaskor.drinks')
   localStorage.removeItem('flaskor.uid')
   localStorage.removeItem('flaskor.importDraft')

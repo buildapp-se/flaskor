@@ -7,6 +7,7 @@ import { linkUrl } from '../sipdeck.ts'
 import { authErrorMessage, deleteFirebaseUser, isAuthConfigured, signOutUser } from '../auth.ts'
 import { download, exportName, parseExport, toCsv, toJson } from '../export.ts'
 import { clearLocal, ImportAbortedError, importItems, ImportTooLargeError, localCount, localExport, uploadLocal } from '../local.ts'
+import { currentSession } from '../session.ts'
 import { useStore } from '../store.tsx'
 import { S } from '../strings.ts'
 import { Privacy } from './Login.tsx'
@@ -92,10 +93,15 @@ function SignedInAccount({ onAccountChanged }: { onAccountChanged: () => void })
       </div>
       <div className="fl-account">
         {!auth && <p className="fl-muted">{S.account.gateMode}</p>}
-        {account?.email && (
+        {/* Utan svar från servern (nätet, minuttaket) går det fortfarande att logga ut. */}
+        {auth && (
           <section className="fl-card fl-account__card">
-            <div className="fl-label">{S.account.signedInAs}</div>
-            <p>{account.email}</p>
+            {account?.email && (
+              <>
+                <div className="fl-label">{S.account.signedInAs}</div>
+                <p>{account.email}</p>
+              </>
+            )}
             <button className="fl-btn fl-btn--secondary fl-btn--sm" type="button" onClick={() => void signOutUser()}>
               {S.account.signOut}
             </button>
@@ -368,12 +374,14 @@ function ExportCard({ load }: { load: () => Promise<ExportData> }) {
     }
   }
   async function send(items: ImportItem[]) {
+    const session = currentSession()
     setBusy(true)
     setRest(null)
     setMessage(S.exportData.importing)
     try {
       setMessage(S.exportData.imported(items.length === 0 ? 0 : await importItems(items, guest)))
     } catch (err) {
+      if (session.aborted) return
       if (err instanceof ImportAbortedError) {
         setRest(items.slice(err.sent))
         setMessage(S.exportData.importAborted(err.sent, items.length))

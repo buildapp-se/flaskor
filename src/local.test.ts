@@ -4,6 +4,7 @@ import { api } from './api.ts'
 import { parseExport, toJson } from './export.ts'
 import { FatalError, TransientError } from '../shared/errors.ts'
 import { IMPORT_BYTES_MAX, blankDrink, chunkImport, localBackend, clearLocal, importItems, restorable, localCount, localExport, localSaves, uploadLocal, ImportAbortedError, ImportTooLargeError } from './local.ts'
+import { endSession, SessionEndedError } from './session.ts'
 
 const { id: _i, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count: _t, ...base } = blankDrink('wine')
 const item = (name: string, tastings = 0): ImportItem => ({ ...base, name, tastings: Array.from({ length: tastings }, () => ({ drunk_on: '2026-09-01', rating: null, note: null })) })
@@ -235,6 +236,14 @@ describe('uploadLocal', () => {
     expect(localSaves()).toBe(0)
   })
 
+  it('byts kontot under uppladdningen stannar resten lokalt, och det som kom fram tas bort', async () => {
+    for (let i = 0; i < IMPORT_WEIGHT_MAX + 5; i++) await localBackend.createDrink({ ...base, name: `vin ${i}` })
+    const spy = vi.spyOn(api, 'importDrinks').mockImplementation(async (chunk) => (endSession(), chunk.length))
+    await expect(uploadLocal()).rejects.toBeInstanceOf(SessionEndedError)
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(localExport().drinks.map((d) => d.name)).toEqual(Array.from({ length: 5 }, (_, i) => `vin ${IMPORT_WEIGHT_MAX + i}`))
+  })
+
   it('tar bort varje skickad bit direkt så ett nätfel halvvägs bara lämnar kvar osparade drycker och avsmakningar', async () => {
     const d1 = await localBackend.createDrink({ ...base, name: 'vin 0' })
     await localBackend.addTasting(d1.id, { drunk_on: '2026-09-01', rating: 4, note: 'första' })
@@ -322,6 +331,20 @@ describe('importItems till ett konto', () => {
 describe('importItems till ett konto: avbrott, tak och för stora rader', () => {
   afterEach(() => vi.restoreAllMocks())
   const many = (n: number) => Array.from({ length: n }, (_, i) => item(`vin ${i}`))
+
+  // Kvotbatch 2026-12-23, omgång 2: api.ts skickar den inloggades token, så resten hamnade i nästa konto.
+  it('byts kontot under väntan eller under ett anrop skickas inget mer', async () => {
+    let calls = 0
+    const spy = vi.spyOn(api, 'importDrinks').mockImplementation(async (chunk) => {
+      if (++calls === 2) throw new FatalError('too many requests, wait a minute', 429)
+      return chunk.length
+    })
+    await expect(importItems(many(100), false, async () => endSession())).rejects.toBeInstanceOf(SessionEndedError)
+    expect(spy).toHaveBeenCalledTimes(2)
+    spy.mockReset().mockImplementation(async (chunk) => (endSession(), chunk.length))
+    await expect(importItems(many(100), false)).rejects.toBeInstanceOf(SessionEndedError)
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
 
   it('429 väntas ut och samma bit skickas igen, ingen rad två gånger', async () => {
     const landed: string[] = []

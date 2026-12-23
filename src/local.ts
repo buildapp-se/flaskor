@@ -2,6 +2,7 @@ import { FatalError, NotFoundError } from '../shared/errors.ts'
 import { IMPORT_ROW_TASTINGS_MAX, IMPORT_WEIGHT_MAX, importWeight, type Drink, type DrinkInput, type DrinkPatch, type ExportData, type ImportItem, type Kind, type Tasting, type TastingInput } from '../shared/types.ts'
 import { api } from './api.ts'
 import { patient } from './patient.ts'
+import { currentSession, SessionEndedError } from './session.ts'
 
 // Gästläget (2026-09-15): allt man gör utan konto sparas här, i webbläsarens localStorage. Samma form som servern
 // svarar med, så resten av appen inte ser skillnad. ponytail: hela listan skrivs om vid varje ändring; tiotals till
@@ -130,9 +131,10 @@ export function localExport(): ExportData {
 /**
  * De lokala raderna in i kontots hushåll, i bitar som servern tar emot (IMPORT_WEIGHT_MAX). Varje bit tas bort
  * lokalt så fort servern svarat, så ett nätfel halvvägs lämnar bara det som inte kommit fram, och ett nytt försök
- * skickar aldrig samma flaska två gånger. Ger antalet sparade rader.
+ * skickar aldrig samma flaska två gånger. Byts kontot halvvägs stannar resten här (SessionEndedError). Ger antalet sparade rader.
  */
 export async function uploadLocal(): Promise<number> {
+  const session = currentSession()
   const data = read()
   const items = data.drinks.map(({ id, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count: _t, ...input }) => ({
     ...input,
@@ -141,11 +143,14 @@ export async function uploadLocal(): Promise<number> {
   }))
   let sent = 0
   for (const chunk of chunkImport(items)) {
+    session.throwIfAborted()
     sent += await api.importDrinks(chunk.map(({ localId: _id, ...item }) => item))
     const done = new Set(chunk.map((c) => c.localId))
     const left = read()
     write({ ...left, drinks: left.drinks.filter((d) => !done.has(d.id)), tastings: left.tastings.filter((t) => !done.has(t.drink_id)) })
   }
+  // Efter ett kontobyte kan en ny gäst ha hunnit spara här.
+  session.throwIfAborted()
   clearLocal()
   return sent
 }
@@ -195,14 +200,16 @@ export class ImportAbortedError extends FatalError {
  */
 export async function importItems(items: ImportItem[], guest: boolean, wait?: (ms: number) => Promise<void>, onWait?: (waiting: boolean) => void): Promise<number> {
   if (!guest) {
+    const session = currentSession()
     // ponytail: routen svarar inte med id:n, så en logg över ett anrop (IMPORT_ROW_TASTINGS_MAX avsmakningar eller
     // IMPORT_BYTES_MAX byte) kan inte skickas efteråt. Hellre nej än en tyst kapning.
     if (items.some((i) => fitTastings(i) !== i || bytes(i) > IMPORT_BYTES_MAX)) throw new ImportTooLargeError('a row does not fit in one import call')
     let sent = 0
     for (const chunk of chunkImport(items)) {
       try {
-        await patient(() => api.importDrinks(chunk), onWait, wait)
+        await patient(session, () => api.importDrinks(chunk), onWait, wait)
       } catch (error) {
+        if (error instanceof SessionEndedError) throw error
         throw new ImportAbortedError(sent, error)
       }
       sent += chunk.length
@@ -229,12 +236,13 @@ export async function importItems(items: ImportItem[], guest: boolean, wait?: (m
  * Mot kontot kapas loggen till det ett importanrop rymmer (fitTastings), annars nekar importItems hela ångringen.
  */
 export async function restorable(rows: Drink[], backend: Backend, onWait?: (waiting: boolean) => void): Promise<ImportItem[]> {
+  const session = currentSession()
   const fit = backend === localBackend ? (item: ImportItem) => item : fitTastings
   return Promise.all(
     rows.map(async ({ id, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count, ...input }) =>
       fit({
         ...input,
-        tastings: tasting_count > 0 ? (await patient(() => backend.listTastings(id), onWait)).map(({ drunk_on, rating, note }) => ({ drunk_on, rating, note })) : [],
+        tastings: tasting_count > 0 ? (await patient(session, () => backend.listTastings(id), onWait)).map(({ drunk_on, rating, note }) => ({ drunk_on, rating, note })) : [],
       }),
     ),
   )

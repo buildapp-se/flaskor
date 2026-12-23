@@ -6,6 +6,7 @@ import { navigate, PATHS } from '../hash.ts'
 import { parseImport, toDrinkInput, type ImportedRow } from '../importParse.ts'
 import { patient } from '../patient.ts'
 import { usePersisted } from '../persist.ts'
+import { currentSession } from '../session.ts'
 import { useStore } from '../store.tsx'
 import { S } from '../strings.ts'
 import { Bottle } from './Add.tsx'
@@ -74,6 +75,7 @@ export function Import() {
     }
     const next: Row[] = parsed.map((input, key) => ({ key, input, preview: null, status: input.nr ? 'pending' : 'manual', dest: 'wishlist', count: input.count, include: true }))
     setRows(next)
+    const session = currentSession()
     // Slå upp numren hos Systembolaget, fyra i taget, och fyll på raderna allteftersom.
     void (async () => {
       const queue = next.filter((r) => r.input.nr)
@@ -82,8 +84,9 @@ export function Import() {
           const row = r
           let preview: Preview | null = null
           try {
-            preview = await patient(() => api.preview(row.input.nr!), setWaiting)
+            preview = await patient(session, () => api.preview(row.input.nr!), setWaiting)
           } catch {
+            if (session.aborted) return
             preview = null
           }
           setRows((list) => list?.map((x) => (x.key === row.key ? { ...x, preview, status: preview ? 'found' : 'notfound', dest: fit(preview?.kind ?? x.input.kind, x.dest) } : x)) ?? null)
@@ -103,6 +106,7 @@ export function Import() {
 
   async function importAll() {
     if (!rows) return
+    const session = currentSession()
     const chosen = rows.filter((r) => r.include && r.status !== 'pending')
     const created: Drink[] = []
     setError(null)
@@ -110,9 +114,11 @@ export function Import() {
     try {
       for (const [i, row] of chosen.entries()) {
         setSaving(i + 1)
-        created.push(await patient(() => add(toDrinkInput(row.input, row.preview, row.dest !== 'wishlist', row.count)), setWaiting))
+        created.push(await patient(session, () => add(toDrinkInput(row.input, row.preview, row.dest !== 'wishlist', row.count)), setWaiting))
       }
     } catch {
+      // Utloggad eller nytt konto: inget utkast, ingen ångra-rad och ingen navigering i nästa session.
+      if (session.aborted) return
       setError(S.error.generic)
     }
     setSaving(null)

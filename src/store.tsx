@@ -4,6 +4,7 @@ import type { Drink, DrinkInput, DrinkPatch, ImportItem } from '../shared/types.
 import { api } from './api.ts'
 import { importItems, localBackend, localDrinks, localSaves, restorable, type Backend } from './local.ts'
 import { patient } from './patient.ts'
+import { currentSession, during, endSession, SessionEndedError } from './session.ts'
 import { S } from './strings.ts'
 
 // Servern är sanningen, klienten cachar senaste hämtning (beslut 11). Skrivningar går direkt till Workern.
@@ -96,6 +97,7 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
 
   const fail = useCallback(
     (err: unknown) => {
+      if (err instanceof SessionEndedError) return
       if (err instanceof UnauthorizedError) {
         onLocked()
         return
@@ -107,7 +109,7 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
 
   const reload = useCallback(async () => {
     try {
-      keep(await backend.listDrinks())
+      keep(await during(currentSession(), () => backend.listDrinks()))
       setError(null)
     } catch (err) {
       fail(err)
@@ -117,8 +119,10 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
   /** En nekad skrivning: listan laddas om, och felet sätts efteråt eftersom en lyckad omladdning tar bort det. */
   const recover = useCallback(
     async (err: unknown) => {
+      if (err instanceof SessionEndedError) return
+      const session = currentSession()
       await reload()
-      fail(err)
+      if (!session.aborted) fail(err)
     },
     [reload, fail],
   )
@@ -136,6 +140,9 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
       window.removeEventListener('focus', onVisible)
     }
   }, [reload])
+
+  // Allt som startats här hör till det här kontot (src/session.ts).
+  useEffect(() => endSession, [])
 
   const replace = useCallback((row: Drink) => mutate((list) => (list.some((d) => d.id === row.id) ? list.map((d) => (d.id === row.id ? row : d)) : [...list, row])), [mutate])
 
@@ -160,24 +167,25 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
         // Optimistiskt: raden ändras direkt, servern bekräftar eller listan laddas om.
         mutate((list) => list.map((d) => (d.id === id ? { ...d, ...patch } : d)))
         try {
-          replace(await backend.patchDrink(id, patch))
+          replace(await during(currentSession(), () => backend.patchDrink(id, patch)))
         } catch (err) {
           await recover(err)
         }
       },
       async patchMany(changes) {
+        const session = currentSession()
         const byId = new Map(changes)
         mutate((list) => list.map((d) => (byId.has(d.id) ? { ...d, ...byId.get(d.id) } : d)))
         try {
           const rows = new Map<number, Drink>()
-          for (const [id, p] of changes) rows.set(id, await patient(() => backend.patchDrink(id, p), setWaiting))
+          for (const [id, p] of changes) rows.set(id, await patient(session, () => backend.patchDrink(id, p), setWaiting))
           mutate((list) => list.map((d) => rows.get(d.id) ?? d))
         } catch (err) {
           await recover(err)
         }
       },
       async add(input) {
-        const row = await backend.createDrink(input)
+        const row = await during(currentSession(), () => backend.createDrink(input))
         replace(row)
         if (guest && remindAt(localSaves())) setNotice(S.guest.saved)
         return row
@@ -185,12 +193,13 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
       async refresh(id) {
         try {
           if (guest) throw new Error('refresh requires an account')
-          replace(await api.refreshDrink(id))
+          replace(await during(currentSession(), () => api.refreshDrink(id)))
         } catch (err) {
           fail(err)
         }
       },
       async remove(ids) {
+        const session = currentSession()
         // Raderna försvinner direkt; misslyckas servern laddas listan om och raderna kommer tillbaka.
         const gone = new Set([ids].flat())
         const drop = () => mutate((list) => list.filter((d) => !gone.has(d.id)))
@@ -198,7 +207,7 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
         drop()
         try {
           for (const id of gone) {
-            await patient(() => backend.deleteDrink(id), setWaiting)
+            await patient(session, () => backend.deleteDrink(id), setWaiting)
             removed.push(id)
           }
           // Igen: fliken kan ha hämtat om listan medan en stor borttagning väntade.
@@ -220,8 +229,10 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
         const fn = undoFn.current
         dismissUndo()
         if (!fn) return
+        const session = currentSession()
         try {
           await fn()
+          if (session.aborted) return
           await reload()
         } catch (err) {
           await recover(err)
@@ -245,22 +256,26 @@ export function useStore(): Store {
 export function useBulkActions() {
   const { patchMany, remove, setUndo, setWaiting, reload, guest, backend } = useStore()
   async function removeMany(rows: Drink[]) {
+    const session = currentSession()
     let items: ImportItem[]
     try {
       items = await restorable(rows, backend, setWaiting)
     } catch {
+      if (session.aborted) return
       // Loggen gick inte att läsa: ta inte bort något som inte går att ångra. Omladdningen säger om servern är nere.
       return reload()
     }
     const removed = new Set(await remove(rows.map((d) => d.id)))
-    if (removed.size === 0) return
+    if (removed.size === 0 || session.aborted) return
     const back = items.filter((_, i) => removed.has(rows[i]!.id))
     setUndo(S.undo.removed(removed.size), async () => {
       await importItems(back, guest, undefined, setWaiting)
     })
   }
   async function rewishMany(rows: Drink[]) {
+    const session = currentSession()
     await patchMany(rows.map((d) => [d.id, { owned: false, count: 0, open_level: null }]))
+    if (session.aborted) return
     setUndo(S.undo.rewished(rows.length), () => patchMany(rows.map((d) => [d.id, { owned: true, count: d.count, open_level: d.open_level }])))
   }
   return { removeMany, rewishMany }

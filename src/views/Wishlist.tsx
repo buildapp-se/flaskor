@@ -8,6 +8,7 @@ import { checkStock, hasStock, StorePicker, stockText, useSavedStore } from '../
 import { IconArrow, IconExternal, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
 import { usePersisted } from '../persist.ts'
 import { compare, DEFAULT_DIR, priceOf, type SortDir, type SortKey } from '../sort.ts'
+import { currentSession } from '../session.ts'
 import { useBulkActions, useStore } from '../store.tsx'
 import { S } from '../strings.ts'
 import { Bottle } from './Add.tsx'
@@ -64,6 +65,7 @@ export function Wishlist() {
    * En rad som misslyckas hoppas över i stället för att sänka hela körningen.
    */
   async function checkAll(storeId: string) {
+    const session = currentSession()
     const rows = wished.filter(hasStock)
     setChecking(true)
     setStock({})
@@ -71,6 +73,7 @@ export function Wishlist() {
       // Paus mellan batcharna (2026-09-11): utan den gick alla anrop inom samma sekund och
       // Systembolaget stängde av stockbalance-scopet på frontendnyckeln, se HANDOFF.md.
       if (i > 0) await new Promise((r) => setTimeout(r, 400))
+      if (session.aborted) return
       const batch = await Promise.allSettled(rows.slice(i, i + 4).map(async (d) => [d.id, await checkStock(d.id, storeId)] as const))
       const done = batch.filter((r): r is PromiseFulfilledResult<readonly [number, Stock]> => r.status === 'fulfilled')
       if (done.length > 0) setStock((prev) => ({ ...prev, ...Object.fromEntries(done.map((r) => r.value)) }))
