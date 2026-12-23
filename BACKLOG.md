@@ -428,3 +428,19 @@ Skripten `switch.mjs` (kontobyte), `guest.mjs` (gäst till konto) och `news.mjs`
 - Förslaget om prisbevakning (`9390c162add76a31`) är byggt på grenen `feat/prisbevakning` (`8913134`): en ruta överst i Önskelistan, "Billigare: X, 189 kr (var 219 kr)" och "Tillbaka hos Systembolaget: X", i 30 dagar, högst fem rader, bara varor som finns i lager. 319 + 116 tester, migrering 0011 körd mot lokal D1, `news.mjs` grönt på 360, 393 och 1 280 px och skärmbilderna granskade. De andra tre förslagen i listan var redan byggda 2026-12-03.
 - Känd gräns: rader som en gäst inte hunnit ladda upp ligger kvar i webbläsaren och erbjuds nästa konto som loggar in där, som förut.
 - Auditraderna mättes om (CONTEXT §Audits). Headers faller bara på CSP utan `script-src`, som sätts av zonregeln för hela buildapp.se. Lighthouse kräver en isolerad testadress och TLS-betyget en registrerad SSL Labs-adress i verktyget; inte mätta. internet.nl, Search Console, OWASP och ZAP inte körda.
+
+## Kvotbatch 2026-12-23, omgång 3
+
+All källkod läst i sin helhet, med tester, migreringar och workflows (inte fixturer, `stores.json` och genererade typer). Varje rättning har ett test eller en webbläsarkörning som var röd före. `race.mjs` och `shots.mjs` ligger i lanens temp-mapp `kvot3-flaskor`, med låtsad inloggning och låtsat API.
+
+- [x] `[P1]` (`8ed0335`) JSON-importen under Konto läste filen innan den band sig till kontot: byttes kontot under läsningen hamnade raderna i nästa konto. `race.mjs` före: "As rad" i konto B, efter: inget. Test i `src/local.test.ts`. Övriga anropare genomgångna, bara raderingen nedan hade samma fel.
+- [x] `[P1]` (`1c39313`, `3cb6d0e`) Radera kontot: byttes kontot medan servern svarade raderades det nya kontots Firebase-användare. `race.mjs` före: B raderad, efter: ingen. Utan byte raderas A som förut. Test i `src/auth.test.ts`.
+- [x] `[P1]` (`12600a3`) Snabba tryck på Drack en eller Köpte fler på ett långsamt nät: svaret på ett tidigare tryck skrev tillbaka ett äldre antal, som nästa tryck räknade från. Tre tryck från 5 gav 3, nu 2. Bara svaret på radens senaste ändring används (`src/latest.ts`).
+- [x] `[P2]` (`64320b1`) Bytte man butik medan saldot hämtades stod den förra butikens saldo under den nya butikens namn, i detaljvyn och på Önskelistan. Den senaste kollen gäller nu.
+- [x] `[P3]` (`8d13a5d`) "Tillagd" och Sipdeck-kopplingens datum visade dagen före för det som sparats mellan midnatt och 01 (02 på sommaren): D1:s tidsstämpel är UTC men lästes som lokal tid.
+- [x] `[P2]` (`d70ab04`) AI-importen tappade priset "179:-" och läste "1.299 kr" som 1,299. Negativa priser blir tomma.
+- [x] `[P2]` (`92c9bb1`) En Caviste-länk utan www eller avslutande snedstreck gick inte att hämta: Caviste svarar 301 (mätt med curl) och omdirigeringar följs med avsikt inte. Adressen skrivs nu om till den slutliga.
+- [x] `[P2]` (`46b1ee1`) Var en sparad Vivino-sida borta (404) och namnsöket utan träff raderades länken och betyget. Nu stämplas bara datumet.
+- [x] `[P3]` (`88f5068`) Antalet i AI-importens tabell kunde bli 2,5 (inklistrat), och en export med en sådan rad nekas vid import. Nu alltid heltal.
+- [ ] `[P2]` **Val för Patrik:** nya viner får inget Vivino-betyg när de sparas, fast CONTEXT §Vivino-betyg och beslut 35 säger det. `withVivino` i `worker/src/index.ts` hoppar över raden när `vivino_rating` finns med, och appen skickar alltid `null`. Betyget kommer med nattjobbet (20 viner per natt) eller uppdatera-knappen. Att slå på det igen kostar en hämtning på 1,7 MB per sparat vin, också för varje rad i en bulkimport, så sparandet tar längre tid. Alternativet är att låta natten sköta det och rätta texten.
+- [ ] `[P3]` Obekräftat val: "Öppna en" i Barskåpet när en flaska redan är öppen sätter nivån till full, och det som var kvar i den gamla räknas inte. Kan vara avsikten.
