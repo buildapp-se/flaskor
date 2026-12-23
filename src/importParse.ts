@@ -77,7 +77,7 @@ export function parseImport(text: string): ImportedRow[] {
     const rating = num(o['betyg'] ?? o['rating'])
     rows.push({
       nr: /^\d{4,7}$/.test(digits) ? digits : null,
-      name,
+      name: name.slice(0, TEXT_MAX),
       vintage: year(o['argang'] ?? o['årgång'] ?? o['vintage']),
       price: num(o['pris'] ?? o['price']),
       count: count !== null && count >= 1 ? Math.round(count) : 1,

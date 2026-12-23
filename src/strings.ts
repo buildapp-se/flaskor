@@ -273,6 +273,7 @@ export const S = {
   badYear: 'Skriv ett år, till exempel 2019.',
   badRating: 'Skriv ett betyg från 1 till 5.',
   badAlcohol: 'Skriv en halt från 0 till 100.',
+  badUrl: 'Klistra in hela länken, den börjar med https://.',
   badWindow: 'Drick till kan inte vara före Drick från.',
   detail: {
     serving: 'Servering',
@@ -398,6 +399,7 @@ export const S = {
     back: 'Börja om',
     import: (n: number) => `Importera ${n}`,
     importing: (i: number, n: number) => `Sparar ${i} av ${n} …`,
+    partial: (n: number) => (n === 1 ? '1 vara sparad, sedan gick något fel. Resten står kvar här.' : `${n} varor sparade, sedan gick något fel. Resten står kvar här.`),
     done: (n: number) => (n === 1 ? 'Importerade 1 vara' : `Importerade ${n} varor`),
     prompt: `Du får text kopierad från Systembolagets webbplats (en sparad lista, en varukorg eller en sökning), från ett Excel-ark, från en export ur CellarTracker eller Vivino, eller annan text om vin, sprit och öl. Plocka ut varje vara och svara ENBART med en JSON-lista, ett objekt per vara med exakt dessa fält:
 
@@ -444,6 +446,6 @@ Ingen förklaring, ingen text före eller efter listan, inga kodstaket. Här är
     open_level: 'Öppnad',
     lastDrunk: 'Drucken',
   },
-  error: { generic: 'Något gick fel.', offline: 'Ingen kontakt med servern.' },
+  error: { generic: 'Något gick fel.', offline: 'Ingen kontakt med servern.', waiting: 'Många på en gång. Resten tas om en minut, låt sidan vara öppen.' },
   loading: 'Laddar …',
 } as const

@@ -319,8 +319,10 @@ export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save }:
   const [values, setValues] = useState(initial)
   const fields = (Object.keys(S.detail.fields) as Field[]).filter((f) => (drink.kind === 'wine' || !WINE_ONLY.includes(f)) && (drink.kind !== 'wine' || !RATING_ONLY.includes(f)))
 
-  /** Felet i ett sifferfält, eller null. Ett tal är inte nog: "2019,5" blev årgången 2019.5 och betyget 9 "★ 9" (2026-12-09). */
+  /** Felet i ett siffer- eller länkfält, eller null. Ett tal är inte nog: "2019,5" blev årgången 2019.5 och betyget 9 "★ 9" (2026-12-09). */
   function problem(f: Field): string | null {
+    // Samma krav som servern, som nekar hela ändringen med 400 (shared/sanitize.ts).
+    if (URLS.includes(f)) return values[f].trim() === '' || /^https?:\/\//.test(values[f].trim()) ? null : S.badUrl
     if (!NUMBERS.includes(f)) return null
     if (!isDecimal(values[f])) return S.badNumber
     const n = parseDecimal(values[f])

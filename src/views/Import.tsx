@@ -4,6 +4,7 @@ import { api } from '../api.ts'
 import { kr } from '../format.ts'
 import { navigate, PATHS } from '../hash.ts'
 import { parseImport, toDrinkInput, type ImportedRow } from '../importParse.ts'
+import { patient } from '../patient.ts'
 import { usePersisted } from '../persist.ts'
 import { useStore } from '../store.tsx'
 import { S } from '../strings.ts'
@@ -38,7 +39,7 @@ function fit(kind: Kind, dest: Dest): Dest {
 }
 
 export function Import() {
-  const { add, remove, setUndo } = useStore()
+  const { add, remove, setUndo, setWaiting } = useStore()
   // Det inklistrade svaret överlever en omladdning (Zeigarnik, UX-audit 2026-11-24) och töms när importen sparats.
   // Utloggningen tar bort nyckeln (`signOutUser`).
   const [draft, setDraft] = usePersisted('flaskor.importDraft', { text: '' })
@@ -81,7 +82,7 @@ export function Import() {
           const row = r
           let preview: Preview | null = null
           try {
-            preview = await api.preview(row.input.nr!)
+            preview = await patient(() => api.preview(row.input.nr!), setWaiting)
           } catch {
             preview = null
           }
@@ -104,22 +105,32 @@ export function Import() {
     if (!rows) return
     const chosen = rows.filter((r) => r.include && r.status !== 'pending')
     const created: Drink[] = []
+    setError(null)
     setSaving(0)
     try {
       for (const [i, row] of chosen.entries()) {
         setSaving(i + 1)
-        created.push(await add(toDrinkInput(row.input, row.preview, row.dest !== 'wishlist', row.count)))
+        created.push(await patient(() => add(toDrinkInput(row.input, row.preview, row.dest !== 'wishlist', row.count)), setWaiting))
       }
     } catch {
       setError(S.error.generic)
     }
     setSaving(null)
     if (created.length === 0) return
-    setDraft({ text: '' })
     const ids = created.map((d) => d.id)
     setUndo(S.import.done(ids.length), async () => {
-      for (const id of ids) await remove(id)
+      await remove(ids)
     })
+    if (created.length < chosen.length) {
+      // Avbruten halvvägs: bara det osparade står kvar, i tabellen och i utkastet, så ett nytt försök inte ger dubbletter.
+      const saved = new Set(chosen.slice(0, created.length).map((r) => r.key))
+      const left = rows.filter((r) => !saved.has(r.key))
+      setRows(left)
+      setDraft({ text: JSON.stringify(left.map((r) => r.input)) })
+      setError(S.import.partial(created.length))
+      return
+    }
+    setDraft({ text: '' })
     const dests = new Set(chosen.map((r) => r.dest))
     navigate(dests.has('cellar') ? PATHS.cellar : dests.has('bar') ? PATHS.bar : PATHS.wishlist)
   }

@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { UnauthorizedError } from '../shared/errors.ts'
-import type { Drink, DrinkInput, DrinkPatch } from '../shared/types.ts'
+import type { Drink, DrinkInput, DrinkPatch, ImportItem } from '../shared/types.ts'
 import { api } from './api.ts'
 import { importItems, localBackend, localDrinks, localSaves, restorable, type Backend } from './local.ts'
+import { patient } from './patient.ts'
 import { S } from './strings.ts'
 
 // Servern är sanningen, klienten cachar senaste hämtning (beslut 11). Skrivningar går direkt till Workern.
@@ -28,7 +29,10 @@ export interface Store {
   patchMany(changes: Array<[number, DrinkPatch]>): Promise<void>
   add(input: DrinkInput): Promise<Drink>
   refresh(id: number): Promise<void>
-  remove(id: number | number[]): Promise<void>
+  /** Ger id:na som servern tog bort: bryts en massborttagning får Ångra bara lägga tillbaka dem, annars blir resten dubbletter. */
+  remove(id: number | number[]): Promise<number[]>
+  /** Raden överst medan en stor ändring väntar ut serverns minuttak (src/patient.ts). */
+  setWaiting(waiting: boolean): void
   /** Texten på ångra-raden, eller null när det inte finns något att ångra. */
   undo: string | null
   setUndo(label: string, run: () => Promise<void>): void
@@ -110,6 +114,17 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
     }
   }, [keep, fail, backend])
 
+  /** En nekad skrivning: listan laddas om, och felet sätts efteråt eftersom en lyckad omladdning tar bort det. */
+  const recover = useCallback(
+    async (err: unknown) => {
+      await reload()
+      fail(err)
+    },
+    [reload, fail],
+  )
+
+  const setWaiting = useCallback((waiting: boolean) => setError((e) => (waiting ? S.error.waiting : e === S.error.waiting ? null : e)), [])
+
   // Hämta om vid start och varje gång fliken får fokus igen: två användare delar listan (beslut 2, 11).
   useEffect(() => {
     void reload()
@@ -147,8 +162,7 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
         try {
           replace(await backend.patchDrink(id, patch))
         } catch (err) {
-          fail(err)
-          await reload()
+          await recover(err)
         }
       },
       async patchMany(changes) {
@@ -156,11 +170,10 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
         mutate((list) => list.map((d) => (byId.has(d.id) ? { ...d, ...byId.get(d.id) } : d)))
         try {
           const rows = new Map<number, Drink>()
-          for (const [id, p] of changes) rows.set(id, await backend.patchDrink(id, p))
+          for (const [id, p] of changes) rows.set(id, await patient(() => backend.patchDrink(id, p), setWaiting))
           mutate((list) => list.map((d) => rows.get(d.id) ?? d))
         } catch (err) {
-          fail(err)
-          await reload()
+          await recover(err)
         }
       },
       async add(input) {
@@ -180,14 +193,22 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
       async remove(ids) {
         // Raderna försvinner direkt; misslyckas servern laddas listan om och raderna kommer tillbaka.
         const gone = new Set([ids].flat())
-        mutate((list) => list.filter((d) => !gone.has(d.id)))
+        const drop = () => mutate((list) => list.filter((d) => !gone.has(d.id)))
+        const removed: number[] = []
+        drop()
         try {
-          for (const id of gone) await backend.deleteDrink(id)
+          for (const id of gone) {
+            await patient(() => backend.deleteDrink(id), setWaiting)
+            removed.push(id)
+          }
+          // Igen: fliken kan ha hämtat om listan medan en stor borttagning väntade.
+          drop()
         } catch (err) {
-          fail(err)
-          await reload()
+          await recover(err)
         }
+        return removed
       },
+      setWaiting,
       undo,
       setUndo(label, run) {
         dismissUndo()
@@ -201,14 +222,14 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
         if (!fn) return
         try {
           await fn()
+          await reload()
         } catch (err) {
-          fail(err)
+          await recover(err)
         }
-        await reload()
       },
       dismissUndo,
     }),
-    [guest, backend, onSignIn, notice, drinks, error, reload, replace, fail, mutate, undo, dismissUndo],
+    [guest, backend, onSignIn, notice, drinks, error, reload, replace, fail, recover, setWaiting, mutate, undo, dismissUndo],
   )
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
@@ -222,12 +243,20 @@ export function useStore(): Store {
 
 /** Massåtgärder ur tabellen (BACKLOG 40), delade mellan Källaren och Barskåpet. Båda med ångra i tio minuter. */
 export function useBulkActions() {
-  const { patchMany, remove, setUndo, guest, backend } = useStore()
+  const { patchMany, remove, setUndo, setWaiting, reload, guest, backend } = useStore()
   async function removeMany(rows: Drink[]) {
-    const items = await restorable(rows, backend)
-    await remove(rows.map((d) => d.id))
-    setUndo(S.undo.removed(rows.length), async () => {
-      await importItems(items, guest)
+    let items: ImportItem[]
+    try {
+      items = await restorable(rows, backend, setWaiting)
+    } catch {
+      // Loggen gick inte att läsa: ta inte bort något som inte går att ångra. Omladdningen säger om servern är nere.
+      return reload()
+    }
+    const removed = new Set(await remove(rows.map((d) => d.id)))
+    if (removed.size === 0) return
+    const back = items.filter((_, i) => removed.has(rows[i]!.id))
+    setUndo(S.undo.removed(removed.size), async () => {
+      await importItems(back, guest, undefined, setWaiting)
     })
   }
   async function rewishMany(rows: Drink[]) {

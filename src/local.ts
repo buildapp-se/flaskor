@@ -1,6 +1,7 @@
 import { FatalError, NotFoundError } from '../shared/errors.ts'
 import { IMPORT_ROW_TASTINGS_MAX, IMPORT_WEIGHT_MAX, importWeight, type Drink, type DrinkInput, type DrinkPatch, type ExportData, type ImportItem, type Kind, type Tasting, type TastingInput } from '../shared/types.ts'
 import { api } from './api.ts'
+import { patient } from './patient.ts'
 
 // Gästläget (2026-09-15): allt man gör utan konto sparas här, i webbläsarens localStorage. Samma form som servern
 // svarar med, så resten av appen inte ser skillnad. ponytail: hela listan skrivs om vid varje ändring; tiotals till
@@ -151,9 +152,6 @@ export async function uploadLocal(): Promise<number> {
 
 /** Workern läser högst 65 536 byte per anrop (BODY_MAX i worker/src/index.ts). Resten är marginal för höljet. */
 export const IMPORT_BYTES_MAX = 60_000
-/** Så länge väntar importen när servern svarar 429 (LOOKUP_LIMIT räknar per minut), och så många gånger per bit. */
-const THROTTLE_WAIT_MS = 65_000
-const THROTTLE_RETRIES = 3
 
 const encoder = new TextEncoder()
 /** Radens storlek i anropets kropp, med kommat efter. Byte, inte tecken: å, ä och ö väger två. */
@@ -195,22 +193,17 @@ export class ImportAbortedError extends FatalError {
  * fäller importen innan något skickats (ImportTooLargeError), 429 väntas ut, och ett annat fel kastar
  * ImportAbortedError med antalet rader som kom fram, så anroparen kan fortsätta därifrån. Ger antalet tillagda rader.
  */
-export async function importItems(items: ImportItem[], guest: boolean, wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<number> {
+export async function importItems(items: ImportItem[], guest: boolean, wait?: (ms: number) => Promise<void>, onWait?: (waiting: boolean) => void): Promise<number> {
   if (!guest) {
     // ponytail: routen svarar inte med id:n, så en logg över ett anrop (IMPORT_ROW_TASTINGS_MAX avsmakningar eller
     // IMPORT_BYTES_MAX byte) kan inte skickas efteråt. Hellre nej än en tyst kapning.
     if (items.some((i) => fitTastings(i) !== i || bytes(i) > IMPORT_BYTES_MAX)) throw new ImportTooLargeError('a row does not fit in one import call')
     let sent = 0
     for (const chunk of chunkImport(items)) {
-      for (let attempt = 0; ; attempt++) {
-        try {
-          await api.importDrinks(chunk)
-          break
-        } catch (error) {
-          // 429 kastas före skrivningen i Workern, så samma bit är säker att skicka igen. Inget annat fel är det.
-          if (!(error instanceof FatalError && error.status === 429) || attempt >= THROTTLE_RETRIES) throw new ImportAbortedError(sent, error)
-          await wait(THROTTLE_WAIT_MS)
-        }
+      try {
+        await patient(() => api.importDrinks(chunk), onWait, wait)
+      } catch (error) {
+        throw new ImportAbortedError(sent, error)
       }
       sent += chunk.length
     }
@@ -235,13 +228,13 @@ export async function importItems(items: ImportItem[], guest: boolean, wait: (ms
  * 2026-11-25: förut kom raderna tillbaka utan avsmakningar). Läses före borttagningen, loggen tas bort med raden.
  * Mot kontot kapas loggen till det ett importanrop rymmer (fitTastings), annars nekar importItems hela ångringen.
  */
-export async function restorable(rows: Drink[], backend: Backend): Promise<ImportItem[]> {
+export async function restorable(rows: Drink[], backend: Backend, onWait?: (waiting: boolean) => void): Promise<ImportItem[]> {
   const fit = backend === localBackend ? (item: ImportItem) => item : fitTastings
   return Promise.all(
     rows.map(async ({ id, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count, ...input }) =>
       fit({
         ...input,
-        tastings: tasting_count > 0 ? (await backend.listTastings(id)).map(({ drunk_on, rating, note }) => ({ drunk_on, rating, note })) : [],
+        tastings: tasting_count > 0 ? (await patient(() => backend.listTastings(id), onWait)).map(({ drunk_on, rating, note }) => ({ drunk_on, rating, note })) : [],
       }),
     ),
   )

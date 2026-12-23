@@ -5,6 +5,9 @@ import { parseImport, toDrinkInput } from './importParse.ts'
 const none = { category: null, producer: null, drink_from: null, drink_to: null, note: null, rating: null }
 
 describe('bulkimport: läsa AI:ns svar', () => {
+  it('ett namn över serverns tak kapas, annars nekar servern raden och importen bryts', () => {
+    expect(parseImport(JSON.stringify([{ namn: 'x'.repeat(300) }]))[0]?.name).toHaveLength(200)
+  })
   it('ren lista', () => {
     expect(parseImport('[{"nr":"7562401","namn":"Excellence Blanc","argang":2023,"pris":164,"antal":2,"typ":"vin"}]')).toEqual([
       { nr: '7562401', name: 'Excellence Blanc', vintage: 2023, price: 164, count: 2, kind: 'wine', ...none },
