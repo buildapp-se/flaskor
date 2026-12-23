@@ -40,6 +40,11 @@ describe('bulkimport: läsa AI:ns svar', () => {
     ])
   })
 
+  it('svenska prisformer: "179:-", tusentalspunkt och negativt', () => {
+    const prices = ['179:-', '1.299 kr', '1.125,50', '1,125.50', 'ca. 50 kr', '99.50', '150-200', '-50', -50]
+    expect(parseImport(JSON.stringify(prices.map((pris) => ({ namn: 'P', pris })))).map((r) => r.price)).toEqual([179, 1299, 1125.5, 1125.5, 50, 99.5, null, null, null])
+  })
+
   it('stödjer alternativa fältnamn (artikelnummer, årgång, vintage, price, count, kind, spirit)', () => {
     expect(
       parseImport(

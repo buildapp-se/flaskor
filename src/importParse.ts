@@ -40,12 +40,18 @@ function year(v: unknown): number | null {
 }
 
 function num(v: unknown): number | null {
-  if (typeof v === 'number' && Number.isFinite(v)) return v
+  if (typeof v === 'number' && Number.isFinite(v)) return v < 0 ? null : v
   if (typeof v === 'string') {
-    const cleaned = v.replace(/\s/g, '').replace(',', '.').replace(/[^\d.-]/g, '')
+    const cleaned = v
+      .replace(/[^\d.,-]/g, '')
+      // "ca. 50" och "179:-"
+      .replace(/^[.,]+|-+$/g, '')
+      // Punkt eller komma före exakt tre siffror skiljer tusental: "1.299 kr" är inte 1,30.
+      .replace(/[.,](?=\d{3}(?!\d))/g, '')
+      .replace(',', '.')
     // Number('') är 0: text utan siffror ("okänt") ska bli tomt, inte 0 kr.
     const n = Number(cleaned)
-    return /\d/.test(cleaned) && Number.isFinite(n) ? n : null
+    return /\d/.test(cleaned) && Number.isFinite(n) && n >= 0 ? n : null
   }
   return null
 }
