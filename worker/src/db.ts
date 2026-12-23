@@ -64,20 +64,72 @@ async function assertRoom(db: D1Database, household: number, adding: number): Pr
   if (n + adding > HOUSEHOLD_DRINKS_MAX) throw new FatalError(`a household holds at most ${HOUSEHOLD_DRINKS_MAX} drinks`, 409)
 }
 
-export async function insertDrink(db: D1Database, household: number, input: DrinkPatch): Promise<Drink> {
-  await assertRoom(db, household, 1)
-  const row = await insertStatement(db, household, input).first<Row>()
-  if (!row) throw new FatalError('insert returned no row', 500)
-  return rowToDrink(row)
+/** Så länge minns servern en nyckel: ett importutkast eller en gästs flaskor kan ligga kvar i webbläsaren i veckor. */
+const ONCE_DAYS = 30
+
+/**
+ * En rad som skapas igen med samma nyckel skapas en gång. Når svaret aldrig fram vet klienten inte om raden sparades,
+ * och ett nytt försök gav en dubblett. Nyckeln (`once` i adressen, src/api.ts) skrivs i samma transaktion som raden, i
+ * sb_meta med dagens datum och ett tal. `replay` svarar för en nyckel som redan finns, eller null när det den pekar på
+ * är borttaget och ska skapas på nytt. `mark` ger satsen som sparar nyckeln, med SQL för talet.
+ */
+async function once<T>(db: D1Database, key: string | null, replay: (n: number) => Promise<T | null>, create: (mark: (sql: string) => D1PreparedStatement[]) => Promise<T>): Promise<T> {
+  if (key === null) return create(() => [])
+  const seen = async () => {
+    const value = await db.prepare('SELECT value FROM sb_meta WHERE key = ?').bind(key).first<string>('value')
+    return value === null ? null : { row: await replay(Number(value.split(' ')[1])) }
+  }
+  const before = await seen()
+  if (before?.row) return before.row
+  if (before) await db.prepare('DELETE FROM sb_meta WHERE key = ?').bind(key).run()
+  try {
+    return await create((sql) => [db.prepare(`INSERT INTO sb_meta (key, value) VALUES (?, date('now') || ' ' || ${sql})`).bind(key)])
+  } catch (error) {
+    // Två samtidiga försök: det andra faller på nyckeln, med hela sin transaktion.
+    const after = await seen()
+    if (after?.row) return after.row
+    throw error
+  }
+}
+
+/** Nattens städning av nycklarna ovan. */
+export async function forgetOnce(db: D1Database): Promise<void> {
+  await db.prepare(`DELETE FROM sb_meta WHERE key >= 'once:' AND key < 'once;' AND value < date('now', '-${ONCE_DAYS} days')`).run()
+}
+
+/** Med en nyckel som redan använts blir raden som den ser ut i det här försöket: samma flaska, kanske med ett annat mål. */
+export async function insertDrink(db: D1Database, household: number, input: DrinkPatch, key: string | null = null): Promise<Drink> {
+  return once(
+    db,
+    key,
+    (id) => orNull(updateDrink(db, household, id, input)),
+    async (mark) => {
+      await assertRoom(db, household, 1)
+      const [inserted] = await db.batch<Row>([insertStatement(db, household, input), ...mark('last_insert_rowid()')])
+      const row = inserted?.results[0]
+      if (!row) throw new FatalError('insert returned no row', 500)
+      return rowToDrink(row)
+    },
+  )
+}
+
+async function orNull<T>(found: Promise<T>): Promise<T | null> {
+  try {
+    return await found
+  } catch (error) {
+    if (error instanceof NotFoundError) return null
+    throw error
+  }
 }
 
 /**
  * En gästs lokala flaskor in i hushållet (2026-09-15). Allt kontrolleras innan något skrivs, så en trasig rad inte
- * lämnar halva bitar. Två batchar: raderna, sedan avsmakningarna mot de nya id:na, IMPORT_TASTINGS_PER_QUERY per
- * fråga så en flaska med hundratals avsmakningar ryms i ett anrop (förut en fråga var, och 40 eller fler nekades).
+ * lämnar halva bitar. En batch, alltså en transaktion: raderna, sedan avsmakningarna mot de nya id:na,
+ * IMPORT_TASTINGS_PER_QUERY per fråga så en flaska med hundratals avsmakningar ryms i ett anrop. Förut två batchar, och
+ * ett avbrott emellan gav flaskorna utan sin logg.
  * `charge` får antalet rader som ska skrivas, efter kontrollen och före skrivningen. Ger antalet sparade flaskor.
  */
-export async function importDrinks(db: D1Database, household: number, body: unknown, charge: (rows: number) => Promise<void> = async () => undefined): Promise<number> {
+export async function importDrinks(db: D1Database, household: number, body: unknown, charge: (rows: number) => Promise<void> = async () => undefined, key: string | null = null): Promise<number> {
   const items = typeof body === 'object' && body !== null ? (body as { drinks?: unknown }).drinks : undefined
   if (!Array.isArray(items) || items.length === 0) throw new FatalError('drinks must be a non-empty array')
   const parsed = items.map((item) => {
@@ -86,21 +138,25 @@ export async function importDrinks(db: D1Database, household: number, body: unkn
     return { input: sanitize(item), tastings: (tastings ?? []).map(sanitizeTasting) }
   })
   if (importWeight(parsed) > IMPORT_WEIGHT_MAX) throw new FatalError(`at most ${IMPORT_WEIGHT_MAX} drinks plus batches of ${IMPORT_TASTINGS_PER_QUERY} tastings per call`)
-  await assertRoom(db, household, parsed.length)
-  await charge(parsed.reduce((n, p) => n + 1 + p.tastings.length, 0))
-  const inserted = await db.batch<Row>(parsed.map((p) => insertStatement(db, household, p.input)))
-  const values = parsed.flatMap((p, i) => {
-    const id = inserted[i]?.results[0]?.id
-    if (id === undefined) throw new FatalError('insert returned no row', 500)
-    return p.tastings.map((t) => [id, t.drunk_on, t.rating, t.note])
-  })
-  const tastingStatements = []
-  for (let i = 0; i < values.length; i += IMPORT_TASTINGS_PER_QUERY) {
-    const rows = values.slice(i, i + IMPORT_TASTINGS_PER_QUERY)
-    tastingStatements.push(db.prepare(`INSERT INTO tasting (drink_id, drunk_on, rating, note) VALUES ${rows.map(() => '(?, ?, ?, ?)').join(', ')}`).bind(...rows.flat()))
-  }
-  if (tastingStatements.length > 0) await db.batch(tastingStatements)
-  return inserted.length
+  return once(
+    db,
+    key,
+    async (n) => n,
+    async (mark) => {
+      await assertRoom(db, household, parsed.length)
+      await charge(parsed.reduce((n, p) => n + 1 + p.tastings.length, 0))
+      // Radernas id:n är i följd (AUTOINCREMENT, inget annat skriver under transaktionen), så varje rad är hushållets högsta minus sin plats bakifrån.
+      const values = parsed.flatMap((p, i) => p.tastings.map((t) => ({ back: parsed.length - 1 - i, t })))
+      const statements = parsed.map((p) => insertStatement(db, household, p.input))
+      for (let i = 0; i < values.length; i += IMPORT_TASTINGS_PER_QUERY) {
+        const rows = values.slice(i, i + IMPORT_TASTINGS_PER_QUERY)
+        const marks = rows.map(({ back }) => `((SELECT MAX(id) FROM drink WHERE household_id = ${household}) - ${back}, ?, ?, ?)`).join(', ')
+        statements.push(db.prepare(`INSERT INTO tasting (drink_id, drunk_on, rating, note) VALUES ${marks}`).bind(...rows.flatMap(({ t }) => [t.drunk_on, t.rating, t.note])))
+      }
+      await db.batch([...statements, ...mark(String(parsed.length))])
+      return parsed.length
+    },
+  )
 }
 
 /** Hela hushållet till en fil: raderna som listan ser dem och varje avsmakning. */
@@ -122,15 +178,17 @@ export async function deleteDrink(db: D1Database, household: number, id: number)
   await db.prepare('DELETE FROM tasting WHERE drink_id = ?').bind(id).run()
 }
 
-function updateStatement(db: D1Database, household: number, id: number, patch: DrinkPatch): D1PreparedStatement {
+function updateStatement(db: D1Database, household: number, id: number, patch: DrinkPatch, countFrom: number | null = null): D1PreparedStatement {
   const keys = Object.keys(patch) as Array<keyof DrinkPatch>
-  const sets = [...keys.map((k) => `${k} = ?`), "updated_at = datetime('now')"].join(', ')
-  return db.prepare(`UPDATE drink SET ${sets} WHERE id = ? AND household_id = ? RETURNING *`).bind(...keys.map((k) => patch[k] as unknown), id, household)
+  const relative = (k: keyof DrinkPatch) => k === 'count' && countFrom !== null
+  const sets = [...keys.map((k) => (relative(k) ? 'count = MAX(0, count + ?)' : `${k} = ?`)), "updated_at = datetime('now')"].join(', ')
+  return db.prepare(`UPDATE drink SET ${sets} WHERE id = ? AND household_id = ? RETURNING *`).bind(...keys.map((k) => (relative(k) ? Number(patch[k]) - countFrom! : (patch[k] as unknown))), id, household)
 }
 
-export async function updateDrink(db: D1Database, household: number, id: number, patch: DrinkPatch): Promise<Drink> {
+/** `countFrom` är antalet klienten räknade från: då läggs bara skillnaden på, så två telefoner som dricker var sin flaska räknar ned två. */
+export async function updateDrink(db: D1Database, household: number, id: number, patch: DrinkPatch, countFrom: number | null = null): Promise<Drink> {
   if (Object.keys(patch).length === 0) return getDrink(db, household, id)
-  const row = await updateStatement(db, household, id, patch).first<Row>()
+  const row = await updateStatement(db, household, id, patch, countFrom).first<Row>()
   if (!row) throw new NotFoundError(`drink ${id} not found`)
   return rowToDrink(row)
 }
@@ -174,13 +232,19 @@ export async function listTastings(db: D1Database, drinkId: number): Promise<Tas
 }
 
 /** Läser och kontrollerar en avsmakning ur ett anrop. Kastar på datum eller betyg som inte håller. */
-export async function insertTasting(db: D1Database, drinkId: number, input: TastingInput): Promise<Tasting> {
-  const row = await db
-    .prepare('INSERT INTO tasting (drink_id, drunk_on, rating, note) VALUES (?, ?, ?, ?) RETURNING *')
-    .bind(drinkId, input.drunk_on, input.rating, input.note)
-    .first<Tasting>()
-  if (!row) throw new FatalError('insert returned no tasting', 500)
-  return row
+export async function insertTasting(db: D1Database, drinkId: number, input: TastingInput, key: string | null = null): Promise<Tasting> {
+  const values = [input.drunk_on, input.rating, input.note, drinkId]
+  return once(
+    db,
+    key,
+    (id) => db.prepare('UPDATE tasting SET drunk_on = ?, rating = ?, note = ? WHERE drink_id = ? AND id = ? RETURNING *').bind(...values, id).first<Tasting>(),
+    async (mark) => {
+      const [inserted] = await db.batch<Tasting>([db.prepare('INSERT INTO tasting (drunk_on, rating, note, drink_id) VALUES (?, ?, ?, ?) RETURNING *').bind(...values), ...mark('last_insert_rowid()')])
+      const row = inserted?.results[0]
+      if (!row) throw new FatalError('insert returned no tasting', 500)
+      return row
+    },
+  )
 }
 
 /** Tar bort en avsmakning. Kastar NotFoundError när den inte finns på den raden. */

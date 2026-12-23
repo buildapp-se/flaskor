@@ -5,7 +5,7 @@ import { authenticate, type Identity } from './auth.ts'
 import { finishAssortment, getMirrored, getMirroredMany, isFresh, searchMirror, upsertAssortment } from './assortment.ts'
 import { cached } from './cache.ts'
 import { fetchCaviste, parseCavistePage, parseCavisteUrl } from './caviste.ts'
-import { deleteDrink, deleteTasting, exportHousehold, getDrink, importDrinks, insertDrink, insertTasting, listAllDrinks, listDrinks, listTastings, sanitize, sanitizeTasting, updateDrink, updateDrinks } from './db.ts'
+import { deleteDrink, deleteTasting, exportHousehold, forgetOnce, getDrink, importDrinks, insertDrink, insertTasting, listAllDrinks, listDrinks, listTastings, sanitize, sanitizeTasting, updateDrink, updateDrinks } from './db.ts'
 import { deleteAccount, getAccount, householdOf, joinHousehold, renameHousehold } from './household.ts'
 import { findByEan, labelImage, normalizeEan, queries, rank, readLabel, searchOnce, searchProducts, validEan } from './scan.ts'
 import { authenticateSipdeck, createCode, linkedBottles, LinkError, listLinks, redeemCode, revokeLink, unlinkSelf } from './sipdeck.ts'
@@ -148,10 +148,10 @@ async function route(request: Request, env: GateEnv): Promise<unknown> {
     const extra = async (rows: number) => {
       if (who.kind === 'user' && rows > IMPORT_WEIGHT_MAX) await countWrite(env.DB, who.uid, rows - IMPORT_WEIGHT_MAX)
     }
-    return { imported: await importDrinks(env.DB, hh, await readJson(request), extra) }
+    return { imported: await importDrinks(env.DB, hh, await readJson(request), extra, onceKey(url, hh)) }
   }
   if (method === 'POST' && path === '/api/drinks') {
-    return insertDrink(env.DB, hh, await withVivino(sanitize(await readJson(request))))
+    return insertDrink(env.DB, hh, await withVivino(sanitize(await readJson(request))), onceKey(url, hh))
   }
   // Nattjobbet och spegelimporten rör alla hushåll och hela spegeln: bara grindkoden, aldrig ett konto.
   if (method === 'POST' && path === '/api/refresh-all') return refreshAll(env.DB, service(who))
@@ -167,7 +167,13 @@ async function route(request: Request, env: GateEnv): Promise<unknown> {
   }
 
   const single = path.match(/^\/api\/drinks\/(\d+)$/)
-  if (single?.[1] && method === 'PATCH') return updateDrink(env.DB, hh, Number(single[1]), sanitize(await readJson(request)))
+  if (single?.[1] && method === 'PATCH') {
+    const body = await readJson(request)
+    const patch = sanitize(body)
+    const from = (body as { count_from?: unknown }).count_from
+    if (from !== undefined && !Number.isInteger(from)) throw new FatalError('count_from must be a whole number')
+    return updateDrink(env.DB, hh, Number(single[1]), patch, (from as number | undefined) ?? null)
+  }
   if (single?.[1] && method === 'DELETE') {
     await deleteDrink(env.DB, hh, Number(single[1]))
     return null
@@ -178,7 +184,7 @@ async function route(request: Request, env: GateEnv): Promise<unknown> {
   if (tastings?.[1]) {
     const drink = await getDrink(env.DB, hh, Number(tastings[1]))
     if (method === 'GET') return { tastings: (await listTastings(env.DB, drink.id)) satisfies Tasting[] }
-    if (method === 'POST') return insertTasting(env.DB, drink.id, sanitizeTasting(await readJson(request)))
+    if (method === 'POST') return insertTasting(env.DB, drink.id, sanitizeTasting(await readJson(request)), onceKey(url, hh))
   }
 
   const tasting = path.match(/^\/api\/drinks\/(\d+)\/tastings\/(\d+)$/)
@@ -206,6 +212,14 @@ async function route(request: Request, env: GateEnv): Promise<unknown> {
   }
 
   throw new NotFoundError('no such route')
+}
+
+/** Klientens nyckel för en rad som bara får skapas en gång (`once` i db.ts), per hushåll så ingen når en annans. Null för äldre klienter. */
+function onceKey(url: URL, household: number): string | null {
+  const key = url.searchParams.get('once')
+  if (key === null) return null
+  if (!/^[\w-]{8,80}$/.test(key)) throw new FatalError('once must be 8 to 80 letters, digits or dashes')
+  return `once:${household}:${key}`
 }
 
 /** Uppslag som bara läser Systembolaget, Vivino, Caviste eller spegeln. Tillåtna utan konto, se route. */
@@ -528,6 +542,11 @@ export async function refreshAll(db: D1Database, _proof: { kind: 'service' }): P
         console.error(`vivino ${row.id} could not be requeued`, stampError)
       }
     }
+  }
+  try {
+    await forgetOnce(db)
+  } catch (error) {
+    console.error('cleanup of once keys failed', error)
   }
   return { refreshed, mirrored: mirror.size, failed, vivino, written }
 }

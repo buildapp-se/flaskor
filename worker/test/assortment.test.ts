@@ -221,8 +221,8 @@ describe('natten ur spegeln (beslut 23)', () => {
     } as D1Database
     expect(await refreshAll(db, { kind: 'service' })).toEqual({ refreshed: 250, mirrored: 250, failed: 0, vivino: 0, written: 250 })
     expect(await env.DB.prepare(RIGHT_PRICE).first('n')).toBe(250)
-    // Alla rader, spegelns stämpel, uppslaget och tre skrivningar om 100.
-    expect(calls).toBe(6)
+    // Alla rader, spegelns stämpel, uppslaget, tre skrivningar om 100 och städningen av engångsnycklar.
+    expect(calls).toBe(7)
   })
   it('en rad som databasen nekar tar inte med sig resten av sin batch', async () => {
     await manyMirrored(5)

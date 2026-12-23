@@ -1,7 +1,7 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { createRemoteJWKSet, errors, jwtVerify } from 'jose'
 import { FatalError, NotFoundError, UnauthorizedError } from '../../shared/errors.ts'
 import { SIPDECK_CONTRACT, type SipdeckBottle, type SipdeckBottles, type SipdeckCode, type SipdeckLink } from '../../shared/types.ts'
-import type { Identity } from './auth.ts'
+import { tokenError, type Identity } from './auth.ts'
 
 /**
  * Valfri koppling till Sipdeck (ADR 0001, docs/adr/0001-sipdeck-hemma.md). Flaskor äger flaskorna, Sipdeck
@@ -47,10 +47,10 @@ export async function authenticateSipdeck(request: Request, env: SipdeckEnv): Pr
       audience: env.SIPDECK_FIREBASE_PROJECT_ID,
       algorithms: ['RS256'],
     })
-    if (!payload.sub) throw new Error('no subject')
+    if (!payload.sub) throw new errors.JWTInvalid('no subject')
     return { uid: payload.sub, email: typeof payload.email === 'string' ? payload.email.trim().toLowerCase().slice(0, 200) : null }
-  } catch {
-    throw new UnauthorizedError('invalid token')
+  } catch (error) {
+    throw tokenError(error)
   }
 }
 
