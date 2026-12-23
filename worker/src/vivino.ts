@@ -258,5 +258,8 @@ export async function refreshVivino(drink: Pick<Drink, 'name' | 'producer' | 'vi
       console.error(`vivino_url ${drink.vivino_url} går inte att läsa, söker på namnet i stället`, error)
     }
   }
-  return vivinoPatch(await findVivino(queryFor(drink)), now)
+  const hit = await findVivino(queryFor(drink))
+  // Ingen träff tar inte bort en länk som någon satt för hand, och betyget därifrån.
+  if (!hit && drink.vivino_url) return { vivino_checked_at: now.toISOString() }
+  return vivinoPatch(hit, now)
 }

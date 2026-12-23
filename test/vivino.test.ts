@@ -106,6 +106,13 @@ describe('vivino-länk', () => {
       expect(patch).toEqual({ vivino_rating: 4.2, vivino_count: 774, vivino_url: 'https://www.vivino.com/w/1661808', vivino_checked_at: '2026-11-24T12:00:00.000Z' })
     })
 
+    it('sidan borta och ingen träff på namnet: länken och betyget står kvar, bara datumet stämplas', async () => {
+      vi.stubGlobal('fetch', async (url: string) => (url.includes('/w/') ? new Response('', { status: 404 }) : new Response(page)))
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const patch = await refreshVivino({ name: 'Helt annat vin', producer: null, vivino_url: 'https://www.vivino.com/w/2379181' }, new Date('2026-12-23T12:00:00Z'))
+      expect(patch).toEqual({ vivino_checked_at: '2026-12-23T12:00:00.000Z' })
+    })
+
     it('från den sparade länken stämplas hämtdatumet', async () => {
       vi.stubGlobal('fetch', async () => new Response(wine))
       const patch = await refreshVivino({ name: 'x', producer: null, vivino_url: 'https://www.vivino.com/w/2379181' }, new Date('2026-11-24T12:00:00Z'))
