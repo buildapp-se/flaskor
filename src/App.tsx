@@ -6,6 +6,7 @@ import { localCount, uploadLocal } from './local.ts'
 import { valueOf } from './sort.ts'
 import { PATHS, useRoute } from './hash.ts'
 import { IconAccount, IconAdd, IconBar, IconCellar, IconWishlist, Logo } from './icons.tsx'
+import { useViewScroll } from './scroll.ts'
 import { currentSession } from './session.ts'
 import { StoreProvider, useStore } from './store.tsx'
 import { S } from './strings.ts'
@@ -139,6 +140,7 @@ const NAV = [
 
 function Shell() {
   const route = useRoute()
+  useViewScroll()
   const { drinks, error, undo, runUndo, dismissUndo, guest, signIn, notice, dismissNotice } = useStore()
   // Påminnelsen överst kan döljas, men bara för den här sessionen: nästa besök syns den igen.
   const [bannerHidden, setBannerHidden] = useState(() => readFlag(BANNER_KEY, sessionStorage))
