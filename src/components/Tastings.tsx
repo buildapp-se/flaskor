@@ -4,6 +4,7 @@ import { LONG_TEXT_MAX } from '../../shared/sanitize.ts'
 import { dateShort } from '../format.ts'
 import { useStore } from '../store.tsx'
 import { S } from '../strings.ts'
+import { Confirm } from './Confirm.tsx'
 
 // Drucken-logg per rad (beslut 16, backlog P3): datum, betyg 1 till 5, kommentar.
 // "Drack en" rör inte loggen. Beslut 16 säger uttryckligen ingen ruta och inget betyg vid nedräkningen, och
@@ -141,9 +142,7 @@ export function Tastings({ drinkId }: { drinkId: number }) {
             {t.rating !== null && <span className="fl-tasting__rating">{'★'.repeat(t.rating)}</span>}
           </div>
           {t.note && <p className="fl-tasting__note">”{t.note}”</p>}
-          <button type="button" className="fl-textbtn fl-small" onClick={() => void remove(t.id)}>
-            {S.tasting.remove}
-          </button>
+          <Confirm label={S.tasting.remove} className="fl-small" onConfirm={() => void remove(t.id)} />
         </div>
       ))}
     </div>

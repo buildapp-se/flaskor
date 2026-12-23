@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { FatalError, NotFoundError } from '../../shared/errors.ts'
 import type { Account as AccountData, ExportData, ImportItem, SipdeckCode, SipdeckLink } from '../../shared/types.ts'
 import { api } from '../api.ts'
+import { Confirm } from '../components/Confirm.tsx'
 import { dateShort } from '../format.ts'
 import { linkUrl } from '../sipdeck.ts'
 import { authErrorMessage, deleteFirebaseUser, isAuthConfigured, signOutUser } from '../auth.ts'
@@ -179,16 +180,13 @@ function SignedInAccount({ onAccountChanged }: { onAccountChanged: () => void })
               >
                 {S.guest.pendingUpload}
               </button>
-              <button
-                className="fl-textbtn"
-                type="button"
-                onClick={() => {
+              <Confirm
+                label={S.guest.pendingDiscard}
+                onConfirm={() => {
                   clearLocal()
                   setPending(0)
                 }}
-              >
-                {S.guest.pendingDiscard}
-              </button>
+              />
             </div>
           </section>
         )}

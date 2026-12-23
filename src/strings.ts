@@ -451,4 +451,5 @@ Ingen förklaring, ingen text före eller efter listan, inga kodstaket. Här är
   },
   error: { generic: 'Något gick fel.', offline: 'Ingen kontakt med servern.', waiting: 'Många på en gång. Resten tas om en minut, låt sidan vara öppen.' },
   loading: 'Laddar …',
+  confirm: 'Säkert? Tryck igen',
 } as const
