@@ -462,3 +462,14 @@ Appen använd som en människa i headless Chromium mot `vite` med låtsad inlogg
 - [x] `[P2]` (`aa028a5`) Nya tester för otestad kod i Workern: avsmakningar, uppdatering, lager och export når inte ett annat hushåll, och en trasig rad i nattens skrivning tar inte de andra med sig. Ingen bugg hittad där.
 - [ ] `[P3]` Laddas sidan om mitt i Ändra försvinner det man skrivit. Importens utkast överlever, formuläret gör det inte.
 - [ ] `[P3]` Under cirka 200 px bredd (telefon med 200 % sidzoom) ger långa namn sidscroll. 320 px, gränsen i WCAG 1.4.10, klaras.
+
+## Kvotbatch 2026-12-23, omgång 5
+
+Granskning av dagens ändringar (`3117f52` till `0bd8131`). Fyra fel, alla från omgång 4, bekräftade i headless Chromium mot `vite` med låtsad inloggning och låtsat API (`review.mjs` och `probe.mjs` i lanens temp-mapp `kvot5-flaskor`): röda före, gröna efter.
+
+- [x] `[P1]` (`5d95c9f`) Bytte man flik under en AI-import hämtades hela listan en gång per sparad rad, mot taket på 60 anrop i minuten och D1:s läskvot. 28 hämtningar på 30 rader före, 1 efter. Kom från `71129fa`. Test i `src/writeGuard.test.ts`.
+- [x] `[P1]` (`beaf8cc`) Medan en massflytt väntade på minuttaket: en flaska man tog bort kom tillbaka i listan, och ett tryck på Köpte fler skrevs över med det gamla antalet på skärmen. Servern hade rätt hela tiden. Kom från `7331e68`. Test för den borttagna raden i `src/rows.test.ts`, antalet bara i webbläsarkörningen.
+- [x] `[P2]` (`22bd4d6`) Bytte man flik medan en import väntade byttes "Många på en gång" mot "Något gick fel", som stod kvar fast importen lyckades. Bara webbläsarkörningen.
+- [x] `[P3]` (`b46ee4f`) Tillbaka, framåt och tillbaka igen hamnade överst i listan i stället för där den lämnades. Bara webbläsarkörningen.
+- [ ] `[P2]` Tappar man nätet när man trycker Ångra efter en massborttagning försvinner Ångra, och raderna går inte att få tillbaka. Reproducerat i `probe.mjs`. Äldre än idag (`runUndo` stänger rutan innan den kört).
+- [ ] `[P3]` På 393 px går importens granskningssida att rulla 4 px i sidled: `.fl-chips--scroll` har marginalen -20 px men sidan 16 px. Äldre än idag.
