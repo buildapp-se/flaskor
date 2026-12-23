@@ -7,7 +7,7 @@ import { linkUrl } from '../sipdeck.ts'
 import { authErrorMessage, deleteFirebaseUser, isAuthConfigured, signOutUser } from '../auth.ts'
 import { download, exportName, parseExport, toCsv, toJson } from '../export.ts'
 import { clearLocal, ImportAbortedError, importItems, ImportTooLargeError, localCount, localExport, uploadLocal } from '../local.ts'
-import { currentSession } from '../session.ts'
+import { currentSession, SessionEndedError } from '../session.ts'
 import { useStore } from '../store.tsx'
 import { S } from '../strings.ts'
 import { Privacy } from './Login.tsx'
@@ -81,6 +81,7 @@ function SignedInAccount({ onAccountChanged }: { onAccountChanged: () => void })
       await api.deleteAccount()
       await deleteFirebaseUser(session)
     } catch (err) {
+      if (err instanceof SessionEndedError) return
       setMessage(err instanceof FatalError ? S.error.generic : authErrorMessage(err))
       setBusy(false)
     }
