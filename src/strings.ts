@@ -346,6 +346,7 @@ export const S = {
     drunkOn: (date: string) => `Drucken ${date}`,
     times: (n: number) => (n === 1 ? '' : ` · ${n} ggr`),
     failed: 'Anteckningen gick inte att spara.',
+    loadFailed: 'Anteckningarna gick inte att hämta.',
     future: 'Datumet har inte varit än. Välj i dag eller tidigare.',
   },
   caviste: {

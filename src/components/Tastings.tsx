@@ -45,7 +45,7 @@ export function Tastings({ drinkId }: { drinkId: number }) {
     backend
       .listTastings(drinkId)
       .then((t) => alive && setList(t))
-      .catch(() => alive && setError(S.tasting.failed))
+      .catch(() => alive && setError(S.tasting.loadFailed))
     return () => {
       alive = false
     }

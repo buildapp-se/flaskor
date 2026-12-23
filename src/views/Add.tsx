@@ -217,14 +217,9 @@ export function Add({ q: asked = '' }: { q?: string }) {
   async function addToExisting(dup: Drink) {
     if (!preview) return
     setBusy('save')
-    setError(null)
-    try {
-      await patch(dup.id, { count: dup.count + (preview.count > 0 ? preview.count : 1) })
-      navigate(detailPath(dup.id))
-    } catch {
-      setError(S.error.generic)
-      setBusy(null)
-    }
+    // Gick det inte att spara står felet överst och förhandsvisningen kvar.
+    if (await patch(dup.id, { count: dup.count + (preview.count > 0 ? preview.count : 1) })) navigate(detailPath(dup.id))
+    else setBusy(null)
   }
 
   const dupKey = preview ? [preview.source_id, preview.name, preview.vintage].join('|') : null

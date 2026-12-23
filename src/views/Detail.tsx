@@ -21,6 +21,7 @@ export function Detail({ id }: { id: number }) {
   const { drinks, patch, refresh, remove, guest } = useStore()
   const [locked, setLocked] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   // Ta bort i två tryck i stället för en dialogruta: första trycket byter text, andra tar bort.
   const [armed, setArmed] = useState(false)
@@ -86,10 +87,15 @@ export function Detail({ id }: { id: number }) {
           <h1 className="fl-detail__title">{title}</h1>
           <EditForm
             drink={drink}
+            busy={saving}
             onCancel={() => setEditing(false)}
             onSave={async (p) => {
+              // Formuläret står kvar tills servern svarat: utan nät försvann annars det man skrivit.
+              setSaving(true)
+              const saved = await patch(drink.id, p)
+              setSaving(false)
+              if (!saved) return
               setEditing(false)
-              await patch(drink.id, p)
               // Rättad Vivino-länk: hämta betyget från den nya vinsidan direkt, annars står det gamla kvar till natten.
               if (!guest && p.vivino_url !== undefined && p.vivino_url !== drink.vivino_url) await refresh(drink.id)
             }}
@@ -292,7 +298,7 @@ const RATING_ONLY: ReadonlyArray<Field> = ['rating', 'rating_url']
 const URLS: ReadonlyArray<Field> = ['rating_url', 'vivino_url', 'image_url']
 
 /** Formuläret med alla fält. Används av Ändra i detaljvyn och av "Skriv in själv" i Lägg till (då med egna knapptexter). */
-export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save }: { drink: Drink; onCancel: () => void; onSave: (p: DrinkPatch) => void; saveLabel?: string }) {
+export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save, busy = false }: { drink: Drink; onCancel: () => void; onSave: (p: DrinkPatch) => void; saveLabel?: string; busy?: boolean }) {
   const initial: Record<Field, string> = {
     name: drink.name,
     producer: drink.producer ?? '',
@@ -383,8 +389,8 @@ export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save }:
         <button type="button" className="fl-btn fl-btn--secondary" onClick={onCancel}>
           {S.detail.cancel}
         </button>
-        <button type="submit" className="fl-btn fl-btn--primary">
-          {saveLabel}
+        <button type="submit" className="fl-btn fl-btn--primary" disabled={busy}>
+          {busy ? S.add.saving : saveLabel}
         </button>
       </div>
     </form>
