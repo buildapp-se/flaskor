@@ -76,7 +76,7 @@ export function Import() {
       setError(S.import.empty)
       return
     }
-    const next: Row[] = parsed.map((input, key) => ({ key, input, preview: null, status: input.nr ? 'pending' : 'manual', dest: 'wishlist', count: input.count, include: true }))
+    const next: Row[] = parsed.map((input, key) => ({ key, input: { ...input, once: input.once ?? crypto.randomUUID() }, preview: null, status: input.nr ? 'pending' : 'manual', dest: input.dest ?? 'wishlist', count: input.count, include: true }))
     setRows(next)
     look(next.filter((r) => r.input.nr))
   }
@@ -113,12 +113,21 @@ export function Import() {
     const session = currentSession()
     const chosen = rows.filter((r) => r.include && r.status !== 'pending')
     const created: Drink[] = []
+    // Utkastet bär radernas nycklar från första anropet och krymper för varje sparad rad: dör fliken halvvägs skapar
+    // Läs in och Importera bara resten.
+    const left = () => {
+      const saved = new Set(chosen.slice(0, created.length).map((r) => r.key))
+      return rows.filter((r) => !saved.has(r.key))
+    }
+    const keepDraft = () => setDraft({ text: JSON.stringify(left().map((r) => ({ ...r.input, count: r.count, dest: r.dest }))) })
+    keepDraft()
     setError(null)
     setSaving(0)
     try {
       for (const [i, row] of chosen.entries()) {
         setSaving(i + 1)
-        created.push(await patient(session, () => add(toDrinkInput(row.input, row.preview, row.dest !== 'wishlist', row.count)), setWaiting))
+        created.push(await patient(session, () => add(toDrinkInput(row.input, row.preview, row.dest !== 'wishlist', row.count), row.input.once), setWaiting))
+        keepDraft()
       }
     } catch {
       // Utloggad eller nytt konto: inget utkast, ingen ångra-rad och ingen navigering i nästa session.
@@ -127,16 +136,15 @@ export function Import() {
     }
     setSaving(null)
     if (created.length === 0) return
-    const ids = created.map((d) => d.id)
+    let ids = created.map((d) => d.id)
     setUndo(S.import.done(ids.length), async () => {
-      await remove(ids)
+      const gone = new Set(await remove(ids))
+      ids = ids.filter((id) => !gone.has(id))
+      return ids.length === 0
     })
     if (created.length < chosen.length) {
       // Avbruten halvvägs: bara det osparade står kvar, i tabellen och i utkastet, så ett nytt försök inte ger dubbletter.
-      const saved = new Set(chosen.slice(0, created.length).map((r) => r.key))
-      const left = rows.filter((r) => !saved.has(r.key))
-      setRows(left)
-      setDraft({ text: JSON.stringify(left.map((r) => r.input)) })
+      setRows(left())
       setError(S.import.partial(created.length))
       return
     }

@@ -244,6 +244,32 @@ describe('uploadLocal', () => {
     expect(localExport().drinks.map((d) => d.name)).toEqual(Array.from({ length: 5 }, (_, i) => `vin ${IMPORT_WEIGHT_MAX + i}`))
   })
 
+  // Felinjektion 2026-12-23: svaret kom bort, eller två flikar loggade in samtidigt, och kontot fick alla flaskor två gånger.
+  it('samma flaskor skickas om med samma nyckel, andra flaskor med en annan', async () => {
+    await localBackend.createDrink({ ...base, name: 'Barolo' })
+    const spy = vi.spyOn(api, 'importDrinks').mockRejectedValueOnce(new TransientError('network')).mockResolvedValue(1)
+    await expect(uploadLocal()).rejects.toThrow('network')
+    await uploadLocal()
+    await localBackend.createDrink({ ...base, name: 'Rioja' })
+    await uploadLocal()
+    const keys = spy.mock.calls.map(([, once]) => once)
+    expect(keys[0]).toMatch(/^[0-9a-f]{64}$/)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+  })
+  it('en flaska som en annan flik sparar under uppladdningen blir kvar', async () => {
+    await localBackend.createDrink({ ...base, name: 'Barolo' })
+    vi.spyOn(api, 'importDrinks').mockImplementation(async (chunk) => (await localBackend.createDrink({ ...base, name: 'Sent sparad' }), chunk.length))
+    await uploadLocal()
+    expect(localExport().drinks.map((d) => d.name)).toEqual(['Sent sparad'])
+  })
+  it('antalet är en skillnad från det som syntes, som på servern', async () => {
+    const d = await localBackend.createDrink({ ...base, name: 'Barolo', count: 5 })
+    await localBackend.patchDrink(d.id, { count: 3 })
+    expect((await localBackend.patchDrink(d.id, { count: 4 }, 5)).count).toBe(2)
+    expect((await localBackend.patchDrink(d.id, { count: 0 }, 5)).count).toBe(0)
+  })
+
   it('tar bort varje skickad bit direkt så ett nätfel halvvägs bara lämnar kvar osparade drycker och avsmakningar', async () => {
     const d1 = await localBackend.createDrink({ ...base, name: 'vin 0' })
     await localBackend.addTasting(d1.id, { drunk_on: '2026-09-01', rating: 4, note: 'första' })
@@ -398,6 +424,19 @@ describe('importItems till ett konto: avbrott, tak och för stora rader', () => 
     expect(await importItems(items.slice((error as ImportAbortedError).sent), false, wait)).toBe(100 - IMPORT_WEIGHT_MAX)
     expect(landed).toEqual(items.map((i) => i.name))
   })
+  it('biten vars svar kom bort får samma nyckel när resten fortsätter', async () => {
+    const keys: string[] = []
+    vi.spyOn(api, 'importDrinks').mockImplementation(async (chunk, once) => {
+      keys.push(once!)
+      if (keys.length === 2) throw new TransientError('network')
+      return chunk.length
+    })
+    const items = many(100)
+    const error = (await importItems(items, false, undefined, undefined, undefined, 'op-nyckel').catch((e: unknown) => e)) as ImportAbortedError
+    await importItems(items.slice(error.sent), false, undefined, undefined, undefined, 'op-nyckel')
+    expect(keys[2]).toBe(keys[1])
+    expect(new Set(keys).size).toBe(keys.length - 1)
+  })
   it('en flaska som inte ryms i ett anrop fäller importen innan något skickats', async () => {
     const spy = vi.spyOn(api, 'importDrinks').mockResolvedValue(1)
     await expect(importItems([item('a'), item('loggad', IMPORT_ROW_TASTINGS_MAX + 1)], false)).rejects.toBeInstanceOf(ImportTooLargeError)
@@ -407,7 +446,7 @@ describe('importItems till ett konto: avbrott, tak och för stora rader', () => 
     expect(await importItems([item('a'), item('loggad', IMPORT_ROW_TASTINGS_MAX)], false)).toBe(2)
     // 400 avsmakningar nekades förut (40 eller fler); nu går flaskan fram med hela loggen.
     expect(await importItems([item('a'), item('husets', 400)], false)).toBe(2)
-    expect(spy.mock.calls.flat(2).find((i) => i.name === 'husets')!.tastings).toHaveLength(400)
+    expect(spy.mock.calls.flatMap(([items]) => items).find((i) => i.name === 'husets')!.tastings).toHaveLength(400)
   })
   it('standardväntan vid 429 väntar ut pausen innan nästa försök', async () => {
     vi.useFakeTimers()

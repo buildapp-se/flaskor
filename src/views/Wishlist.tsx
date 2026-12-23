@@ -229,9 +229,10 @@ export function Wishlist() {
           drink={buying}
           onCancel={() => setBuying(null)}
           onConfirm={async (count, price) => {
-            setBuying(null)
             // Sprit börjar oöppnad; en öppnad flaska registreras i Barskåpet.
-            await patch(buying.id, { owned: true, count, price_paid: price })
+            const saved = await patch(buying.id, { owned: true, count, price_paid: price })
+            if (saved) setBuying(null)
+            return saved
           }}
         />
       )}
@@ -282,11 +283,14 @@ function WishRow({ drink, stock, onBuy }: { drink: Drink; stock: Stock | null; o
   )
 }
 
-function BoughtSheet({ drink, onCancel, onConfirm }: { drink: Drink; onCancel: () => void; onConfirm: (count: number, price: number | null) => void }) {
+function BoughtSheet({ drink, onCancel, onConfirm }: { drink: Drink; onCancel: () => void; onConfirm: (count: number, price: number | null) => Promise<boolean> }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [count, setCount] = useState(1)
   // Raden visar dagspriset, annars det inskrivna priset; arket förifyller samma, så en egen rads pris inte nollas vid Köpt.
   const [price, setPrice] = useState(decimalText(priceOf(drink)))
+  const { error } = useStore()
+  /** Arket står kvar tills servern svarat, och felet visas här: raden överst ligger bakom arket. */
+  const [state, setState] = useState<'open' | 'saving' | 'failed'>('open')
   const spirit = drink.kind === 'spirit'
   const priceOk = isDecimal(price)
 
@@ -329,12 +333,17 @@ function BoughtSheet({ drink, onCancel, onConfirm }: { drink: Drink; onCancel: (
             {S.badNumber}
           </p>
         )}
+        {state === 'failed' && (
+          <p className="fl-error" role="alert">
+            {error ?? S.error.generic}
+          </p>
+        )}
         <div className="fl-sheet__actions">
           <button type="button" className="fl-btn fl-btn--secondary" onClick={onCancel}>
             {S.wishlist.sheet.cancel}
           </button>
-          <button type="button" className="fl-btn fl-btn--primary" disabled={!priceOk} onClick={() => onConfirm(count, parseDecimal(price))}>
-            {spirit ? S.wishlist.sheet.confirmBar : S.wishlist.sheet.confirmCellar}
+          <button type="button" className="fl-btn fl-btn--primary" disabled={!priceOk || state === 'saving'} onClick={() => { setState('saving'); void onConfirm(count, parseDecimal(price)).then((saved) => !saved && setState('failed')) }}>
+            {state === 'saving' ? S.add.saving : spirit ? S.wishlist.sheet.confirmBar : S.wishlist.sheet.confirmCellar}
           </button>
         </div>
       </div>

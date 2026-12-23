@@ -70,16 +70,20 @@ export const localBackend = {
   async listDrinks(): Promise<Drink[]> {
     return localDrinks()
   },
-  async createDrink(input: DrinkInput): Promise<Drink> {
+  // Nyckeln (`once` i api.ts) behövs inte här: lokalt finns inget svar som kan komma bort.
+  async createDrink(input: DrinkInput, _once?: string): Promise<Drink> {
     const data = read()
     const stamp = now()
     const row: Drink = { ...blankDrink(input.kind), ...input, id: data.next, household_id: 0, created_at: stamp, updated_at: stamp }
     write({ ...data, next: data.next + 1, drinks: [...data.drinks, row], saves: data.saves + 1 })
     return withTastings(row, [])
   },
-  async patchDrink(id: number, patch: DrinkPatch): Promise<Drink> {
+  async patchDrink(id: number, patch: DrinkPatch, countFrom?: number): Promise<Drink> {
     const data = read()
-    const row = { ...getLocal(data, id), ...patch, updated_at: now() }
+    const old = getLocal(data, id)
+    const row = { ...old, ...patch, updated_at: now() }
+    // Som servern: skillnaden från det som syntes, så två flikar inte räknar från var sitt gammalt antal.
+    if (countFrom !== undefined && patch.count !== undefined) row.count = Math.max(0, old.count + patch.count - countFrom)
     write({ ...data, drinks: data.drinks.map((d) => (d.id === id ? row : d)) })
     return withTastings(row, data.tastings)
   },
@@ -93,7 +97,7 @@ export const localBackend = {
       .tastings.filter((t) => t.drink_id === drinkId)
       .sort((a, b) => b.drunk_on.localeCompare(a.drunk_on) || b.id - a.id)
   },
-  async addTasting(drinkId: number, input: TastingInput): Promise<Tasting> {
+  async addTasting(drinkId: number, input: TastingInput, _once?: string): Promise<Tasting> {
     const data = read()
     getLocal(data, drinkId)
     const tasting: Tasting = { ...input, id: data.next, drink_id: drinkId, created_at: now() }
@@ -131,28 +135,35 @@ export function localExport(): ExportData {
 /**
  * De lokala raderna in i kontots hushåll, i bitar som servern tar emot (IMPORT_WEIGHT_MAX). Varje bit tas bort
  * lokalt så fort servern svarat, så ett nätfel halvvägs lämnar bara det som inte kommit fram, och ett nytt försök
- * skickar aldrig samma flaska två gånger. Byts kontot halvvägs stannar resten här (SessionEndedError). Ger antalet sparade rader.
+ * skickar aldrig samma flaska två gånger. Kom svaret bort, eller loggar två flikar in samtidigt, är nyckeln densamma
+ * eftersom den räknas ur bitens innehåll. Byts kontot halvvägs stannar resten här (SessionEndedError). Ger antalet sparade rader.
  */
 export async function uploadLocal(): Promise<number> {
   const session = currentSession()
   const data = read()
-  const items = data.drinks.map(({ id, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count: _t, ...input }) => ({
+  const items = data.drinks.map(({ id, household_id: _h, created_at, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count: _t, ...input }) => ({
     ...input,
     localId: id,
+    created_at,
     tastings: data.tastings.filter((t) => t.drink_id === id).map(({ drunk_on, rating, note }) => ({ drunk_on, rating, note })),
   }))
   let sent = 0
   for (const chunk of chunkImport(items)) {
+    const once = await digest(JSON.stringify(chunk))
     session.throwIfAborted()
-    sent += await api.importDrinks(chunk.map(({ localId: _id, ...item }) => item))
+    sent += await api.importDrinks(chunk.map(({ localId: _id, created_at: _c, ...item }) => item), once)
     const done = new Set(chunk.map((c) => c.localId))
     const left = read()
     write({ ...left, drinks: left.drinks.filter((d) => !done.has(d.id)), tastings: left.tastings.filter((t) => !done.has(t.drink_id)) })
   }
-  // Efter ett kontobyte kan en ny gäst ha hunnit spara här.
+  // Efter ett kontobyte kan en ny gäst ha hunnit spara här, och en annan flik kan ha gjort det under tiden.
   session.throwIfAborted()
-  clearLocal()
+  if (localCount() === 0) clearLocal()
   return sent
+}
+
+async function digest(text: string): Promise<string> {
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 /** Workern läser högst 65 536 byte per anrop (BODY_MAX i worker/src/index.ts). Resten är marginal för höljet. */
@@ -187,6 +198,7 @@ export class ImportAbortedError extends FatalError {
   readonly sent: number
   constructor(sent: number, cause: unknown) {
     super(`import aborted after ${sent} rows: ${String(cause)}`)
+    this.cause = cause
     this.sent = sent
   }
 }
@@ -197,9 +209,10 @@ export class ImportAbortedError extends FatalError {
  * listan orörd. Kontot får dem via samma route som gästuppladdningen, i bitar: en rad som inte ryms i ett anrop
  * fäller importen innan något skickats (ImportTooLargeError), 429 väntas ut, och ett annat fel kastar
  * ImportAbortedError med antalet rader som kom fram, så anroparen kan fortsätta därifrån. Ger antalet tillagda rader.
+ * `op` är importens nyckel: den som fortsätter med resten skickar samma, så biten vars svar kom bort inte sparas igen.
  * En anropare som väntat på något först (filen läses) skickar med sessionen den började i, annars hamnar raderna i nästa konto.
  */
-export async function importItems(items: ImportItem[], guest: boolean, wait?: (ms: number) => Promise<void>, onWait?: (waiting: boolean) => void, session = currentSession()): Promise<number> {
+export async function importItems(items: ImportItem[], guest: boolean, wait?: (ms: number) => Promise<void>, onWait?: (waiting: boolean) => void, session = currentSession(), op: string = crypto.randomUUID()): Promise<number> {
   session.throwIfAborted()
   if (!guest) {
     // ponytail: routen svarar inte med id:n, så en logg över ett anrop (IMPORT_ROW_TASTINGS_MAX avsmakningar eller
@@ -208,7 +221,8 @@ export async function importItems(items: ImportItem[], guest: boolean, wait?: (m
     let sent = 0
     for (const chunk of chunkImport(items)) {
       try {
-        await patient(session, () => api.importDrinks(chunk), onWait, wait)
+        // Antalet rader kvar, inte skickade: det är samma tal när resten fortsätter som en egen lista.
+        await patient(session, () => api.importDrinks(chunk, `${op}-${items.length - sent}`), onWait, wait)
       } catch (error) {
         if (error instanceof SessionEndedError) throw error
         throw new ImportAbortedError(sent, error)

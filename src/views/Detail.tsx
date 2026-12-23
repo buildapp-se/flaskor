@@ -20,7 +20,8 @@ import { SpiritCard } from './Bar.tsx'
 export function Detail({ id }: { id: number }) {
   const { drinks, patch, refresh, remove, guest } = useStore()
   const [locked, setLocked] = useState(false)
-  const [editing, setEditing] = useState(false)
+  /** Raden som den var när Ändra öppnades, eller null. Bara det som ändrats sedan dess sparas, så en annan enhets ändringar i andra fält står kvar. */
+  const [editing, setEditing] = useState<Drink | null>(null)
   const [saving, setSaving] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   // Ta bort i två tryck i stället för en dialogruta: första trycket byter text, andra tar bort.
@@ -71,7 +72,7 @@ export function Detail({ id }: { id: number }) {
           )}
         </span>
         {!editing && (
-          <button className="fl-textbtn" onClick={() => setEditing(true)}>
+          <button className="fl-textbtn" onClick={() => setEditing(drink)}>
             {S.detail.edit}
           </button>
         )}
@@ -86,18 +87,20 @@ export function Detail({ id }: { id: number }) {
         <div className="fl-detail__main">
           <h1 className="fl-detail__title">{title}</h1>
           <EditForm
-            drink={drink}
+            drink={editing}
             busy={saving}
-            onCancel={() => setEditing(false)}
-            onSave={async (p) => {
+            onCancel={() => setEditing(null)}
+            onSave={async (all) => {
+              const p: DrinkPatch = Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== editing[k as keyof Drink]))
+              if (Object.keys(p).length === 0) return setEditing(null)
               // Formuläret står kvar tills servern svarat: utan nät försvann annars det man skrivit.
               setSaving(true)
               const saved = await patch(drink.id, p)
               setSaving(false)
               if (!saved) return
-              setEditing(false)
+              setEditing(null)
               // Rättad Vivino-länk: hämta betyget från den nya vinsidan direkt, annars står det gamla kvar till natten.
-              if (!guest && p.vivino_url !== undefined && p.vivino_url !== drink.vivino_url) await refresh(drink.id)
+              if (!guest && p.vivino_url !== undefined) await refresh(drink.id)
             }}
           />
         </div>

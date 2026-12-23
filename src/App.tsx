@@ -8,6 +8,7 @@ import { PATHS, useRoute } from './hash.ts'
 import { IconAccount, IconAdd, IconBar, IconCellar, IconWishlist, Logo } from './icons.tsx'
 import { useViewScroll } from './scroll.ts'
 import { currentSession } from './session.ts'
+import { storage } from './storage.ts'
 import { StoreProvider, useStore } from './store.tsx'
 import { S } from './strings.ts'
 import { Account } from './views/Account.tsx'
@@ -25,18 +26,14 @@ const UID_KEY = 'flaskor.uid'
 const GUEST_KEY = 'flaskor.guest'
 const BANNER_KEY = 'flaskor.guestBannerHidden'
 
-function readFlag(key: string, storage: Storage): boolean {
-  try {
-    return storage.getItem(key) === '1'
-  } catch {
-    return false
-  }
+function readFlag(key: string, kind: 'localStorage' | 'sessionStorage'): boolean {
+  return storage(kind)?.getItem(key) === '1'
 }
 
-function writeFlag(key: string, storage: Storage, on: boolean): void {
+function writeFlag(key: string, kind: 'localStorage' | 'sessionStorage', on: boolean): void {
   try {
-    if (on) storage.setItem(key, '1')
-    else storage.removeItem(key)
+    if (on) storage(kind)?.setItem(key, '1')
+    else storage(kind)?.removeItem(key)
   } catch {
     /* utan lagring gäller valet bara den här sidladdningen */
   }
@@ -68,9 +65,9 @@ function SignedIn() {
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
   // Vems uppstart som är klar. Inte en flagga: vid ett byte direkt från ett konto till ett annat gällde den gamla en rendering till.
   const [readyFor, setReadyFor] = useState<string | null>(null)
-  const [guest, setGuestState] = useState(() => readFlag(GUEST_KEY, localStorage))
+  const [guest, setGuestState] = useState(() => readFlag(GUEST_KEY, 'localStorage'))
   const setGuest = (on: boolean) => {
-    writeFlag(GUEST_KEY, localStorage, on)
+    writeFlag(GUEST_KEY, 'localStorage', on)
     setGuestState(on)
   }
   useEffect(() => subscribeToAuth((u) => setUser(u && { uid: u.uid, email: u.email, emailVerified: u.emailVerified })), [])
@@ -96,7 +93,7 @@ function SignedIn() {
       clearGate()
       // Från gästläget: de lokala flaskorna följer med när kontots hushåll är tomt. Har kontot redan flaskor
       // frågar Konto i stället, så inget blandas ihop utan att användaren valt det.
-      writeFlag(GUEST_KEY, localStorage, false)
+      writeFlag(GUEST_KEY, 'localStorage', false)
       if (localCount() > 0) {
         try {
           if ((await api.listDrinks()).length === 0 && !session.aborted) await uploadLocal()
@@ -141,9 +138,9 @@ const NAV = [
 function Shell() {
   const route = useRoute()
   useViewScroll()
-  const { drinks, error, undo, runUndo, dismissUndo, guest, signIn, notice, dismissNotice } = useStore()
+  const { drinks, error, undo, undoing, runUndo, dismissUndo, guest, signIn, notice, dismissNotice } = useStore()
   // Påminnelsen överst kan döljas, men bara för den här sessionen: nästa besök syns den igen.
-  const [bannerHidden, setBannerHidden] = useState(() => readFlag(BANNER_KEY, sessionStorage))
+  const [bannerHidden, setBannerHidden] = useState(() => readFlag(BANNER_KEY, 'sessionStorage'))
   const [household, setHousehold] = useState<string | null>(null)
   const loadHousehold = useCallback(() => {
     if (guest) return setHousehold(S.guest.householdName)
@@ -197,7 +194,7 @@ function Shell() {
               className="fl-guestbar__close"
               aria-label={S.guest.bannerClose}
               onClick={() => {
-                writeFlag(BANNER_KEY, sessionStorage, true)
+                writeFlag(BANNER_KEY, 'sessionStorage', true)
                 setBannerHidden(true)
               }}
             >
@@ -229,7 +226,7 @@ function Shell() {
       {undo && (
         <div className="fl-undo" role="status">
           <span>{undo}</span>
-          <button type="button" onClick={runUndo}>
+          <button type="button" disabled={undoing} onClick={runUndo}>
             {S.undo.undo}
           </button>
           <button type="button" className="fl-undo__close" aria-label={S.undo.close} onClick={dismissUndo}>

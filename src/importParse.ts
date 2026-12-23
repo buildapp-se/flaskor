@@ -20,6 +20,9 @@ export interface ImportedRow {
   drink_to: number | null
   note: string | null
   rating: number | null
+  /** Bara i utkastet som Importera själv skriver medan den sparar: radens nyckel (`once` i api.ts) och valda mål. */
+  once?: string
+  dest?: 'wishlist' | 'cellar' | 'bar'
 }
 
 /** Chips och tumregel går på Systembolagets exakta kategorinamn, så "rött", "Vitt" och "red" skrivs om till dem. */
@@ -81,6 +84,7 @@ export function parseImport(text: string): ImportedRow[] {
     const from = year(o['drick_fran'] ?? o['drick_från'] ?? o['drink_from'])
     const to = year(o['drick_till'] ?? o['drink_to'])
     const rating = num(o['betyg'] ?? o['rating'])
+    const dest = (['wishlist', 'cellar', 'bar'] as const).find((d) => d === o['dest'])
     rows.push({
       nr: /^\d{4,7}$/.test(digits) ? digits : null,
       name: name.slice(0, TEXT_MAX),
@@ -95,6 +99,8 @@ export function parseImport(text: string): ImportedRow[] {
       drink_to: from !== null && to !== null && from > to ? null : to,
       note: str(o['anteckning'] ?? o['note'], LONG_TEXT_MAX),
       rating: rating !== null && rating >= 1 && rating <= 5 ? rating : null,
+      ...(typeof o['once'] === 'string' && /^[\w-]{8,80}$/.test(o['once']) ? { once: o['once'] } : {}),
+      ...(dest ? { dest } : {}),
     })
   }
   return rows

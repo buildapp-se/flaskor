@@ -1,5 +1,7 @@
 import { FIREBASE } from './config.ts'
+import { UnauthorizedError } from '../shared/errors.ts'
 import { endSession } from './session.ts'
+import { storage } from './storage.ts'
 
 /**
  * Firebase Auth laddad från Googles CDN vid behov, som i Beefcake, Grammat och Sipdeck. Inget npm-beroende:
@@ -38,21 +40,33 @@ interface AuthModule {
 }
 
 const SDK = 'https://www.gstatic.com/firebasejs/12.19.0'
-let loading: Promise<{ auth: Auth; mod: AuthModule }> | null = null
+interface Firebase {
+  auth: Auth
+  mod: AuthModule
+}
+let loading: Promise<Firebase> | null = null
+/** Den som väntar på inloggningen (subscribeToAuth): kopplas in när SDK:n laddats, också om det blev först vid ett senare försök. */
+let attach: ((firebase: Firebase) => void) | null = null
 
 export function isAuthConfigured(): boolean {
   return FIREBASE.apiKey.length > 0
 }
 
-function firebase(): Promise<{ auth: Auth; mod: AuthModule }> {
+function firebase(): Promise<Firebase> {
   if (!isAuthConfigured()) return Promise.reject(new Error('Inloggningen är inte konfigurerad.'))
   loading ??= (async () => {
     const [app, mod] = await Promise.all([
       import(/* @vite-ignore */ `${SDK}/firebase-app.js`) as Promise<AppModule>,
       import(/* @vite-ignore */ `${SDK}/firebase-auth.js`) as Promise<AuthModule>,
     ])
-    return { auth: mod.getAuth(app.initializeApp(FIREBASE)), mod }
-  })()
+    const loaded = { auth: mod.getAuth(app.initializeApp(FIREBASE)), mod }
+    attach?.(loaded)
+    return loaded
+  })().catch((err: unknown) => {
+    // Utan nät vid starten: nästa försök laddar på nytt, annars gick det inte att logga in förrän sidan laddats om.
+    loading = null
+    throw err
+  })
   return loading
 }
 
@@ -60,29 +74,42 @@ export function subscribeToAuth(next: (user: AuthUser | null) => void): () => vo
   let unsubscribe: (() => void) | null = null
   let cancelled = false
   let uid: string | null = null
-  firebase()
-    .then(({ auth, mod }) => {
-      if (!cancelled) unsubscribe = mod.onAuthStateChanged(auth, (user) => {
-        // Direkt, inte när React hunnit rita om: en väntande import får inte hinna göra ett anrop som nästa konto.
-        if ((user?.uid ?? null) !== uid) endSession()
-        uid = user?.uid ?? null
-        next(user)
-      })
+  attach = ({ auth, mod }) => {
+    if (cancelled || unsubscribe) return
+    unsubscribe = mod.onAuthStateChanged(auth, (user) => {
+      // Direkt, inte när React hunnit rita om: en väntande import får inte hinna göra ett anrop som nästa konto.
+      if ((user?.uid ?? null) !== uid) endSession()
+      uid = user?.uid ?? null
+      next(user)
     })
-    .catch((err: unknown) => {
-      console.error('Firebase kunde inte laddas:', err)
-      next(null)
-    })
+  }
+  const connect = () => firebase().then((loaded) => attach?.(loaded))
+  connect().catch((err: unknown) => {
+    console.error('Firebase kunde inte laddas:', err)
+    next(null)
+  })
+  const onOnline = () => void connect().catch(() => undefined)
+  window.addEventListener('online', onOnline)
   return () => {
     cancelled = true
+    window.removeEventListener('online', onOnline)
     unsubscribe?.()
   }
 }
 
-export async function getIdToken(): Promise<string> {
-  const { auth } = await firebase()
-  if (!auth.currentUser) throw new Error('Du är inte inloggad.')
-  return auth.currentUser.getIdToken()
+/** Firebase har dömt ut inloggningen: den går inte att förnya, till skillnad från ett nätfel. */
+const DEAD_LOGIN = ['auth/user-token-expired', 'auth/user-disabled', 'auth/user-not-found', 'auth/invalid-user-token']
+
+/** Kastar UnauthorizedError när ingen är inloggad. Andra fel betyder att den inloggades token inte gick att förnya just nu. */
+export async function getIdToken(fresh = false): Promise<string> {
+  const user = await firebase().then(({ auth }) => auth.currentUser, () => null)
+  if (!user) throw new UnauthorizedError('not signed in')
+  try {
+    return await user.getIdToken(fresh)
+  } catch (error) {
+    if (DEAD_LOGIN.includes(String((error as { code?: unknown }).code))) throw new UnauthorizedError('login no longer valid')
+    throw error
+  }
 }
 
 export async function signInWithGoogle(): Promise<void> {
@@ -129,9 +156,7 @@ export async function signOutUser(): Promise<void> {
 
 function forgetCellar(): void {
   endSession()
-  localStorage.removeItem('flaskor.drinks')
-  localStorage.removeItem('flaskor.uid')
-  localStorage.removeItem('flaskor.importDraft')
+  for (const key of ['flaskor.drinks', 'flaskor.uid', 'flaskor.importDraft']) storage()?.removeItem(key)
 }
 
 /**

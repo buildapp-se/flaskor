@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { NotFoundError } from '../../shared/errors.ts'
 import type { Drink, Tasting } from '../../shared/types.ts'
 import { LONG_TEXT_MAX } from '../../shared/sanitize.ts'
 import { dateShort } from '../format.ts'
@@ -40,6 +41,8 @@ export function Tastings({ drinkId }: { drinkId: number }) {
   const [date, setDate] = useState(today())
   const [rating, setRating] = useState<number | null>(null)
   const [note, setNote] = useState('')
+  /** Formulärets nyckel tills det sparats: ett nytt försök efter ett svar som kom bort ger inte en anteckning till. */
+  const once = useRef<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -58,7 +61,8 @@ export function Tastings({ drinkId }: { drinkId: number }) {
     setBusy(true)
     setError(null)
     try {
-      const saved = await backend.addTasting(drinkId, { drunk_on: date, rating, note: note.trim() || null })
+      const saved = await backend.addTasting(drinkId, { drunk_on: date, rating, note: note.trim() || null }, (once.current ??= crypto.randomUUID()))
+      once.current = null
       // Senast druckna först, som listan kommer från servern, också när datumet sätts bakåt.
       setList((prev) => [saved, ...(prev ?? [])].sort((a, b) => b.drunk_on.localeCompare(a.drunk_on)))
       // Raden i listan bär senaste avsmakningen ("Drucken 3 sep"); hämta om, annars står den gammal till nästa omladdning.
@@ -77,7 +81,10 @@ export function Tastings({ drinkId }: { drinkId: number }) {
   async function remove(id: number) {
     setError(null)
     try {
-      await backend.deleteTasting(drinkId, id)
+      await backend.deleteTasting(drinkId, id).catch((err: unknown) => {
+        // Redan borttagen, kanske av förra försöket.
+        if (!(err instanceof NotFoundError)) throw err
+      })
       setList((prev) => (prev ?? []).filter((t) => t.id !== id))
       void reload()
     } catch {
@@ -123,7 +130,7 @@ export function Tastings({ drinkId }: { drinkId: number }) {
             <textarea className="fl-input fl-edit__area" rows={2} maxLength={LONG_TEXT_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <div className="fl-sheet__actions">
-            <button type="button" className="fl-btn fl-btn--secondary" onClick={() => setAdding(false)}>
+            <button type="button" className="fl-btn fl-btn--secondary" onClick={() => { once.current = null; setAdding(false) }}>
               {S.detail.cancel}
             </button>
             <button type="submit" className="fl-btn fl-btn--primary" disabled={busy}>

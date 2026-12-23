@@ -71,6 +71,9 @@ export function Add({ q: asked = '' }: { q?: string }) {
   /** Flaskan användaren valt att spara trots att den redan finns ("Spara ändå"). En annan flaska varnar på nytt. */
   const [dupOk, setDupOk] = useState<string | null>(null)
 
+  /** Nyckeln för flaskan i förhandsvisningen: samma vid ett nytt försök, ny för en annan flaska. */
+  const once = useRef({ bottle: '', key: '' })
+
   function reset() {
     setError(null)
     setPreview(null)
@@ -202,13 +205,14 @@ export function Add({ q: asked = '' }: { q?: string }) {
   }
 
   async function save(owned: boolean) {
-    if (!preview) return
+    if (!preview || dupKey === null) return
     setBusy('save')
     setError(null)
+    if (once.current.bottle !== dupKey) once.current = { bottle: dupKey, key: crypto.randomUUID() }
     try {
       // Direkt till källaren: en flaska, inköpspris = dagens pris om det finns. Ändras sedan i detaljvyn.
       // Caviste-lådan säger hur många flaskor av vinet den innehåller; övriga vägar ger 0 och blir en flaska.
-      const row = await add(owned ? { ...preview, owned: true, count: preview.count > 0 ? preview.count : 1, price_paid: preview.price_paid ?? preview.price_current } : { ...preview, count: 0 })
+      const row = await add(owned ? { ...preview, owned: true, count: preview.count > 0 ? preview.count : 1, price_paid: preview.price_paid ?? preview.price_current } : { ...preview, count: 0 }, once.current.key)
       navigate(owned ? detailPath(row.id) : PATHS.wishlist)
     } catch {
       setError(S.error.generic)

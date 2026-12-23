@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { FatalError, NotFoundError } from '../../shared/errors.ts'
+import { FatalError, NotFoundError, TransientError } from '../../shared/errors.ts'
 import type { Account as AccountData, ExportData, ImportItem, SipdeckCode, SipdeckLink } from '../../shared/types.ts'
 import { api } from '../api.ts'
 import { Confirm } from '../components/Confirm.tsx'
@@ -58,7 +58,13 @@ function SignedInAccount({ onAccountChanged }: { onAccountChanged: () => void })
     setBusy(true)
     setMessage(null)
     try {
-      await api.joinHousehold(code.trim())
+      try {
+        await api.joinHousehold(code.trim())
+      } catch (err) {
+        // Kom svaret bort är man med ändå, och koden är förbrukad: fråga vilket hushåll det blev innan felet visas.
+        const now = await api.me().catch(() => null)
+        if (now === null || now.household.id === account?.household.id) throw err
+      }
       setCode('')
       setMessage(S.account.joinDone)
       await load()
@@ -68,7 +74,7 @@ function SignedInAccount({ onAccountChanged }: { onAccountChanged: () => void })
       if (err instanceof NotFoundError) setMessage(S.account.joinNotFound)
       else if (err instanceof FatalError && err.status === 409) setMessage(S.account.joinNotEmpty)
       else if (err instanceof FatalError && err.status === 429) setMessage(S.account.joinTooMany)
-      else setMessage(S.error.generic)
+      else setMessage(err instanceof TransientError ? S.error.offline : S.error.generic)
     } finally {
       setBusy(false)
     }
@@ -83,7 +89,7 @@ function SignedInAccount({ onAccountChanged }: { onAccountChanged: () => void })
       await deleteFirebaseUser(session)
     } catch (err) {
       if (err instanceof SessionEndedError) return
-      setMessage(err instanceof FatalError ? S.error.generic : authErrorMessage(err))
+      setMessage(err instanceof TransientError ? S.error.offline : err instanceof FatalError ? S.error.generic : authErrorMessage(err))
       setBusy(false)
     }
   }
@@ -361,7 +367,7 @@ function ExportCard({ load }: { load: () => Promise<ExportData> }) {
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   /** Raderna som inte kom fram när en kontoimport bröts. Fortsätt skickar dem, inte hela filen igen. */
-  const [rest, setRest] = useState<ImportItem[] | null>(null)
+  const [rest, setRest] = useState<{ items: ImportItem[]; op: string } | null>(null)
   const file = useRef<HTMLInputElement>(null)
   async function run(format: 'json' | 'csv') {
     setError(false)
@@ -373,16 +379,16 @@ function ExportCard({ load }: { load: () => Promise<ExportData> }) {
       setError(true)
     }
   }
-  async function send(items: ImportItem[], session = currentSession()) {
+  async function send(items: ImportItem[], session = currentSession(), op: string = crypto.randomUUID()) {
     setBusy(true)
     setRest(null)
     setMessage(S.exportData.importing)
     try {
-      setMessage(S.exportData.imported(items.length === 0 ? 0 : await importItems(items, guest, undefined, undefined, session)))
+      setMessage(S.exportData.imported(items.length === 0 ? 0 : await importItems(items, guest, undefined, undefined, session, op)))
     } catch (err) {
       if (session.aborted) return
       if (err instanceof ImportAbortedError) {
-        setRest(items.slice(err.sent))
+        setRest({ items: items.slice(err.sent), op })
         setMessage(S.exportData.importAborted(err.sent, items.length))
       } else setMessage(err instanceof ImportTooLargeError ? S.exportData.importTooLarge : S.exportData.importNothing)
     }
@@ -424,7 +430,7 @@ function ExportCard({ load }: { load: () => Promise<ExportData> }) {
           {S.exportData.importJson}
         </button>
         {rest && (
-          <button className="fl-btn fl-btn--primary" type="button" disabled={busy} onClick={() => void send(rest)}>
+          <button className="fl-btn fl-btn--primary" type="button" disabled={busy} onClick={() => void send(rest.items, undefined, rest.op)}>
             {S.exportData.importResume}
           </button>
         )}

@@ -4,6 +4,7 @@ import type { Account, Candidate, Drink, DrinkInput, ExportData, Preview, ScanRe
 import { api, clearGate, findGate, setGate } from './api.ts'
 import { getIdToken, isAuthConfigured } from './auth.ts'
 import { blankDrink } from './local.ts'
+import { endSession, SessionEndedError } from './session.ts'
 
 vi.mock('./auth.ts', () => ({
   isAuthConfigured: vi.fn(),
@@ -116,7 +117,7 @@ describe('autentisering och huvuden i API-anrop', () => {
 
   it('utelämnar authorization-huvudet i gästläget när getIdToken kastar', async () => {
     mockedIsAuthConfigured.mockReturnValue(true)
-    mockedGetIdToken.mockRejectedValue(new Error('Du är inte inloggad.'))
+    mockedGetIdToken.mockRejectedValue(new UnauthorizedError('not signed in'))
 
     await api.ping()
 
@@ -125,6 +126,41 @@ describe('autentisering och huvuden i API-anrop', () => {
       headers: {},
       body: undefined,
     })
+  })
+
+  // Felinjektion 2026-12-23: utan huvud svarade Workern 401, och ett 401 loggar ut och tömmer källaren och importutkastet på enheten.
+  it('en token som inte går att förnya är ett nätfel, inte en utloggning, och inget skickas', async () => {
+    mockedIsAuthConfigured.mockReturnValue(true)
+    mockedGetIdToken.mockRejectedValue(Object.assign(new Error('net'), { code: 'auth/network-request-failed' }))
+    await expect(api.listDrinks()).rejects.toBeInstanceOf(TransientError)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+  it('401 provar en ny token en gång, och loggar ut först när den också nekas', async () => {
+    mockedIsAuthConfigured.mockReturnValue(true)
+    mockedGetIdToken.mockImplementation(async (fresh) => (fresh ? 'ny' : 'gammal'))
+    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => new Response('{"drinks":[]}', { status: (init.headers as Record<string, string>)['authorization'] === 'Bearer ny' ? 200 : 401 }))
+    await expect(api.listDrinks()).resolves.toEqual([])
+    fetchMock.mockClear()
+    fetchMock.mockImplementation(async () => new Response('', { status: 401 }))
+    await expect(api.listDrinks()).rejects.toBeInstanceOf(UnauthorizedError)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+  it('byts kontot medan 401 hanteras skickas ändringen inte om som nästa konto', async () => {
+    mockedIsAuthConfigured.mockReturnValue(true)
+    mockedGetIdToken.mockImplementation(async (fresh) => (fresh ? (endSession(), 'nästa konto') : 'gammal'))
+    fetchMock.mockImplementation(async () => new Response('', { status: 401 }))
+    await expect(api.createDrink(sampleInput)).rejects.toBeInstanceOf(SessionEndedError)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+  it('nyckeln och antalet som syntes följer med', async () => {
+    mockedIsAuthConfigured.mockReturnValue(false)
+    fetchMock.mockImplementation(async () => new Response('{}', { status: 200 }))
+    await api.createDrink(sampleInput, 'nyckel-1')
+    await api.addTasting(3, { drunk_on: '2026-12-01', rating: null, note: null }, 'nyckel-2')
+    await api.importDrinks([], 'nyckel-3')
+    await api.patchDrink(3, { count: 4 }, 5)
+    expect(fetchMock.mock.calls.map(([url]) => String(url).replace(BASE, ''))).toEqual(['/api/drinks?once=nyckel-1', '/api/drinks/3/tastings?once=nyckel-2', '/api/drinks/import?once=nyckel-3', '/api/drinks/3'])
+    expect(JSON.parse(fetchMock.mock.calls[3]![1].body)).toEqual({ count: 4, count_from: 5 })
   })
 
   it('sätter content-type och serialiserar kroppen bara när body skickas med', async () => {

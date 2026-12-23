@@ -107,6 +107,13 @@ describe('bulkimport: läsa AI:ns svar', () => {
   })
 })
 
+it('utkastet bär radens nyckel och mål över en omladdning, en trasig nyckel gör det inte', () => {
+  const [row] = parseImport('[{"namn":"Barolo","antal":2}]')
+  const kept = { ...row!, once: '0b7c1f0e-1111-4222-8333-444455556666', dest: 'cellar' as const }
+  expect(parseImport(JSON.stringify([kept]))).toEqual([kept])
+  expect(parseImport('[{"namn":"Barolo","once":"a b&c=d?","dest":"soprum"}]')[0]).not.toHaveProperty('once')
+})
+
 describe('bulkimport: raden som sparas', () => {
   const [white, beer] = parseImport('[{"namn":"Chablis","typ":"vin","kategori":"Vitt vin","producent":"Piuze","argang":2022,"pris":300,"drick_fran":2025,"drick_till":2030,"anteckning":"Köp mer","betyg":4},{"namn":"IPA","typ":"öl","drick_till":2027}]')
   it('en vit rad utan artikelnummer blir vit, med fönster, anteckning och betyg', () => {
