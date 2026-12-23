@@ -7,7 +7,7 @@ import { Locked } from '../components/Locked.tsx'
 import { Pill } from '../components/Pill.tsx'
 import { Rating } from '../components/Rating.tsx'
 import { findDuplicate } from '../duplicate.ts'
-import { dateShort, kr, pct, volume } from '../format.ts'
+import { dateShort, isYear, kr, pct, volume } from '../format.ts'
 import { detailPath, navigate, PATHS } from '../hash.ts'
 import { blankDrink } from '../local.ts'
 import { findBarcode, looksLikeEan, shrink } from '../scan.ts'
@@ -227,8 +227,10 @@ export function Add({ q: asked = '' }: { q?: string }) {
   const state = preview ? (preview.kind === 'wine' ? windowState(preview.drink_from, preview.drink_to) : null) : null
   const windowManual = preview !== null && preview.source_kind === 'systembolaget' && state !== 'unknown' && !editingWindow
   const fromVivino = preview !== null && preview.source_kind === 'manual' && preview.vivino_url !== null && fetchedAt !== null
-  // Fönstret ändrat baklänges i Lägg till: spara inte en rad som säger 2030 till 2020.
-  const backwards = preview !== null && preview.drink_from !== null && preview.drink_to !== null && preview.drink_to < preview.drink_from
+  // Samma krav som i Ändra: inte 2030 till 2020, och inte år 20.
+  const from = preview?.drink_from ?? null
+  const to = preview?.drink_to ?? null
+  const badWindow = [from, to].some((y) => y !== null && !isYear(y)) ? S.badYear : from !== null && to !== null && to < from ? S.badWindow : null
   const idle = !preview && manual === null && scan === null && found === null && box === null && query.trim() === ''
 
   return (
@@ -377,7 +379,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
                       <Pill state={state ?? 'unknown'} large from={preview.drink_from} to={preview.drink_to} />
                     </div>
                   )}
-                  {backwards && <div className="fl-error">{S.badWindow}</div>}
+                  {badWindow && <div className="fl-error">{badWindow}</div>}
                 </div>
               </>
             )}
@@ -400,7 +402,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
                 {dup.owned ? S.add.dupOwned(dup.count, dup.kind === 'spirit' ? S.nav.bar : S.nav.cellar, dup.open_level !== null) : S.add.dupWished}
               </div>
               {dup.owned ? (
-                <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null || backwards} onClick={() => addToExisting(dup)}>
+                <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null || badWindow !== null} onClick={() => addToExisting(dup)}>
                   {busy === 'save' ? S.add.saving : S.add.dupMore}
                 </button>
               ) : (
@@ -414,10 +416,10 @@ export function Add({ q: asked = '' }: { q?: string }) {
             </div>
           ) : (
             <div className="fl-add__actions">
-              <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null || backwards} onClick={() => save(false)}>
+              <button className="fl-btn fl-btn--primary" type="button" disabled={busy !== null || badWindow !== null} onClick={() => save(false)}>
                 {busy === 'save' ? S.add.saving : S.add.toWishlist}
               </button>
-              <button className="fl-btn fl-btn--secondary" type="button" disabled={busy !== null || backwards} onClick={() => save(true)}>
+              <button className="fl-btn fl-btn--secondary" type="button" disabled={busy !== null || badWindow !== null} onClick={() => save(true)}>
                 {preview.kind === 'spirit' ? S.add.toBar : S.add.toCellar}
               </button>
             </div>

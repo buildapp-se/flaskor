@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { kr, pct, temp, volume, yearRange, dateShort, articleNo, availabilityText, decimalText, isDecimal, parseDecimal } from './format.ts'
+import { kr, pct, temp, volume, yearRange, dateShort, articleNo, availabilityText, decimalText, isDecimal, isYear, parseDecimal } from './format.ts'
 import { S } from './strings.ts'
 
 // Hårt mellanslag (U+00A0) i belopp och enheter, så de aldrig radbryts.
@@ -94,4 +94,9 @@ describe('Vivino-röster', () => {
     expect(S.detail.vivinoRated('4,2', 1200)).toBe('★ 4,2 på Vivino (1 200 röster)')
     expect(S.rating.votes(12500)).toBe('Vivino, 12 500 röster')
   })
+})
+
+it('ett år är ett helt tal med fyra siffror', () => {
+  expect([2019, 1000, 9999].every(isYear)).toBe(true)
+  expect([20, 203, 20190, 2019.5, 0].some(isYear)).toBe(false)
 })

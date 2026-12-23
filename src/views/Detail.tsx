@@ -6,7 +6,7 @@ import { Locked } from '../components/Locked.tsx'
 import { Pill } from '../components/Pill.tsx'
 import { Stock } from '../components/Stock.tsx'
 import { Tastings } from '../components/Tastings.tsx'
-import { articleNo, availabilityText, dateShort, decimalText, isDecimal, kr, parseDecimal, pct, temp } from '../format.ts'
+import { articleNo, availabilityText, dateShort, decimalText, isDecimal, isYear, kr, parseDecimal, pct, temp } from '../format.ts'
 import { navigate, PATHS } from '../hash.ts'
 import { IconExternal, IconMinus, IconPlus } from '../icons.tsx'
 import { drinksLink } from '../sipdeck.ts'
@@ -333,7 +333,7 @@ export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save, b
     if (!isDecimal(values[f])) return S.badNumber
     const n = parseDecimal(values[f])
     if (n === null) return null
-    if (YEARS.includes(f) && (!Number.isInteger(n) || n < 1000 || n > 9999)) return S.badYear
+    if (YEARS.includes(f) && !isYear(n)) return S.badYear
     if (f === 'rating' && (n < 1 || n > 5)) return S.badRating
     if (f === 'alcohol' && n > 100) return S.badAlcohol
     if (f === 'drink_to' && isDecimal(values.drink_from) && n < (parseDecimal(values.drink_from) ?? n)) return S.badWindow

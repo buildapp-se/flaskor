@@ -44,6 +44,9 @@ export function isDecimal(raw: string): boolean {
   }
 }
 
+/** Ett helt år med fyra siffror: "20" i Drick från är en halvskriven årgång, inte år 20. */
+export const isYear = (n: number) => Number.isInteger(n) && n >= 1000 && n <= 9999
+
 /** "2025–2032", eller null när fönstret saknas. */
 export function yearRange(from: number | null, to: number | null): string | null {
   if (from === null || to === null) return null
