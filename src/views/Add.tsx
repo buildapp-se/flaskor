@@ -350,7 +350,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
                 <div className="fl-small fl-muted">{[preview.producer, [preview.region, preview.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
                 <div className="fl-small fl-muted">
                   {[preview.grapes, preview.category, preview.volume_ml !== null ? volume(preview.volume_ml) : null, preview.alcohol !== null ? pct(preview.alcohol) : null].filter(Boolean).join(' · ')}
-                  {preview.vivino_rating !== null && <Rating drink={{ ...preview, id: 0, household_id: 0, last_drunk_on: null, last_rating: null, tasting_count: 0, created_at: '', updated_at: '' }} count />}
+                  {preview.vivino_rating !== null && <Rating drink={{ ...preview, id: 0, household_id: 0, price_previous: null, changed_at: null, last_drunk_on: null, last_rating: null, tasting_count: 0, created_at: '', updated_at: '' }} count />}
                 </div>
                 {(preview.price_current ?? preview.price_paid) !== null && <div className="fl-add__price">{kr((preview.price_current ?? preview.price_paid)!)}</div>}
                 {fromVivino && <div className="fl-small fl-muted">{S.add.fromVivino}</div>}

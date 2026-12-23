@@ -6,6 +6,7 @@ import { Rating } from '../components/Rating.tsx'
 import { Locked } from '../components/Locked.tsx'
 import { checkStock, hasStock, StorePicker, stockText, useSavedStore } from '../components/Stock.tsx'
 import { IconArrow, IconExternal, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
+import { findNews } from '../news.ts'
 import { usePersisted } from '../persist.ts'
 import { compare, DEFAULT_DIR, priceOf, type SortDir, type SortKey } from '../sort.ts'
 import { currentSession } from '../session.ts'
@@ -22,6 +23,8 @@ import { CellarTable, type ColumnKey } from './CellarTable.tsx'
 const WISH_COLUMNS: ColumnKey[] = ['name', 'vintage', 'category', 'country', 'price', 'vivino', 'source']
 const WISH_HIDDEN_AT_START: ColumnKey[] = ['vintage', 'country']
 const WISH_SORTS = Object.keys(S.wishlist.sort) as ReadonlyArray<keyof typeof S.wishlist.sort>
+
+const NEWS_MAX = 5
 
 interface WishlistState {
   query: string
@@ -81,6 +84,9 @@ export function Wishlist() {
     setChecking(false)
   }
 
+  // Senaste nyheten först, högst fem rader så listan inte trycks ned när Systembolaget ändrar många priser samtidigt.
+  const news = wished.flatMap((d) => { const n = findNews(d); return n ? [{ d, n }] : [] }).sort((a, b) => b.d.changed_at!.localeCompare(a.d.changed_at!))
+
   const checkable = wished.filter(hasStock).length
   const inStore = Object.values(stock).filter((v) => v.in_assortment && v.stock > 0).length
 
@@ -98,6 +104,19 @@ export function Wishlist() {
         <h1>{S.wishlist.title}</h1>
         <span className="fl-head__count">{S.wishlist.items(wished.length)}</span>
       </div>
+
+      {news.length > 0 && (
+        <ul className="fl-news" aria-label={S.wishlist.news.label}>
+          {news.slice(0, NEWS_MAX).map(({ d, n }) => (
+            <li key={d.id}>
+              <strong>{n.kind === 'cheaper' ? S.wishlist.news.cheaper : S.wishlist.news.back}:</strong>{' '}
+              <a href={detailPath(d.id)}>{d.vintage ? `${d.name} ${d.vintage}` : d.name}</a>
+              {n.kind === 'cheaper' && S.wishlist.news.price(kr(n.now), kr(n.was))}
+            </li>
+          ))}
+          {news.length > NEWS_MAX && <li className="fl-muted">{S.wishlist.news.more(news.length - NEWS_MAX)}</li>}
+        </ul>
+      )}
 
       <div className="fl-toolbar">
         <label className="fl-search">

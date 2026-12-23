@@ -169,6 +169,26 @@ describe('systembolaget', () => {
     expect(rows.find((r) => r.id === owned.id)?.vintage).toBe(2019)
     expect(rows.find((r) => r.id === gone.id)?.availability).toBe('discontinued')
   })
+  it('önskad vara: billigare och tillbaka sparas, dyrare igen nollar, ägd rad och klienten rör inte fälten', async () => {
+    const add = async (over: object) => (await (await api('POST', '/api/drinks', { kind: 'spirit', name: 'x', owned: false, source_kind: 'systembolaget', source_id: '7562401', availability: 'in_stock', price_current: 200, ...over })).json<{ id: number }>()).id
+    const refresh = async (id: number) => (await api('POST', `/api/drinks/${id}/refresh`)).json<{ price_current: number; price_previous: number | null; changed_at: string | null }>()
+    // Fixturens pris är 164 kr och varan finns.
+    const cheaper = await add({})
+    const first = await refresh(cheaper)
+    expect(first).toMatchObject({ price_current: 164, price_previous: 200 })
+    expect(Math.abs(Date.parse(first.changed_at!) - Date.now())).toBeLessThan(60_000)
+    // Oförändrat nästa gång: nyheten och dess datum står kvar.
+    expect(await refresh(cheaper)).toMatchObject({ price_previous: 200, changed_at: first.changed_at })
+    // Priset var lägre sedan sist: sänkningen gäller inte längre.
+    await api('PATCH', `/api/drinks/${cheaper}`, { price_current: 150 })
+    expect(await refresh(cheaper)).toMatchObject({ price_current: 164, price_previous: null, changed_at: null })
+    const back = await refresh(await add({ price_current: 164, availability: 'temporarily_out' }))
+    expect(back).toMatchObject({ price_previous: null })
+    expect(back.changed_at).not.toBeNull()
+    expect(await refresh(await add({ price_current: null, availability: 'unknown' }))).toMatchObject({ price_previous: null, changed_at: null })
+    expect(await refresh(await add({ owned: true, availability: 'sold_out' }))).toMatchObject({ price_previous: null, changed_at: null })
+    expect(await refresh(await add({ price_current: 164, price_previous: 999, changed_at: '2026-12-01' }))).toMatchObject({ price_previous: null, changed_at: null })
+  })
   it('avvisar länkfält som inte är http(s)', async () => {
     expect((await api('POST', '/api/drinks', { kind: 'wine', name: 'x', vivino_url: 'javascript:alert(1)' })).status).toBe(400)
     expect((await api('POST', '/api/drinks', { kind: 'wine', name: 'x', source_url: 'data:text/html,hej' })).status).toBe(400)

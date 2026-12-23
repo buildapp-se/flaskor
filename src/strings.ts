@@ -175,6 +175,13 @@ export const S = {
     sortLabel: 'Sortera',
     noMatch: 'Inget matchar.',
     empty: 'Tomt. Lägg till något du vill köpa.',
+    news: {
+      label: 'Nytt på Önskelistan',
+      cheaper: 'Billigare',
+      price: (now: string, was: string) => `, ${now} (var ${was})`,
+      back: 'Tillbaka hos Systembolaget',
+      more: (n: number) => `och ${n} till`,
+    },
     // Raden är "sortiment · status". Statusen gäller Systembolaget som helhet, butiken står på egen rad efter Kolla lagret.
     assortment: { BS: 'Ordervara', FS: 'Fast sortiment', FSB: 'Fast sortiment', FSN: 'Fast sortiment', FSÖ: 'Webblansering', TSE: 'Tillfälligt sortiment', TSV: 'Tillfälligt sortiment', TST: 'Tillfälligt sortiment', TSLS: 'Lokalt & småskaligt', TSS: 'Säsong' } as Record<string, string>,
     availability: {

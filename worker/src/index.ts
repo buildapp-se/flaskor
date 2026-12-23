@@ -435,12 +435,27 @@ async function scanSearchOrMirror(guess: LabelGuess, env: GateEnv): Promise<Cand
   return rounds.flat().filter((c) => !seen.has(c.number) && seen.add(c.number))
 }
 
-function refreshPatch(fresh: Fresh, drink: Drink): DrinkPatch {
+type WishNews = Partial<Pick<Drink, 'price_previous' | 'changed_at'>>
+
+const OUT: ReadonlyArray<Drink['availability']> = ['temporarily_out', 'supplier_out', 'sold_out', 'discontinued']
+
+/** En önskad vara som blev billigare eller kom tillbaka (förslag 9390c162add76a31). Går priset upp igen är sänkningen ingen nyhet. */
+function wishNews(preview: Preview, drink: Drink, at: string): WishNews {
+  if (drink.owned) return {}
+  const was = drink.price_current
+  const is = preview.price_current
+  if (was !== null && is !== null && is < was) return { price_previous: was, changed_at: at }
+  if (preview.availability === 'in_stock' && OUT.includes(drink.availability)) return { price_previous: null, changed_at: at }
+  if (was !== null && is !== null && is > was && drink.price_previous !== null) return { price_previous: null, changed_at: null }
+  return {}
+}
+
+function refreshPatch(fresh: Fresh, drink: Drink): DrinkPatch & WishNews {
   const price_checked_at = new Date().toISOString()
   if (fresh.gone) return { availability: 'discontinued', price_checked_at }
   const { preview } = fresh
   // sb_product_id kom till 2026-09-09: nattens körning fyller i det på gamla rader, så lagersaldot funkar utan extra hämtning.
-  const patch: DrinkPatch = { price_current: preview.price_current, price_checked_at, availability: preview.availability, sb_product_id: preview.sb_product_id, sb_assortment: preview.sb_assortment }
+  const patch: DrinkPatch & WishNews = { price_current: preview.price_current, price_checked_at, availability: preview.availability, sb_product_id: preview.sb_product_id, sb_assortment: preview.sb_assortment, ...wishNews(preview, drink, price_checked_at) }
   // Ägda flaskor behåller sin årgång: Systembolaget säljer den nya, källaren har den gamla.
   if (!drink.owned) {
     patch.vintage = preview.vintage
