@@ -4,7 +4,7 @@ import { api } from './api.ts'
 import { parseExport, toJson } from './export.ts'
 import { FatalError, TransientError } from '../shared/errors.ts'
 import { IMPORT_BYTES_MAX, blankDrink, chunkImport, localBackend, clearLocal, importItems, restorable, localCount, localExport, localSaves, uploadLocal, ImportAbortedError, ImportTooLargeError } from './local.ts'
-import { endSession, SessionEndedError } from './session.ts'
+import { currentSession, endSession, SessionEndedError } from './session.ts'
 
 const { id: _i, household_id: _h, created_at: _c, updated_at: _u, last_drunk_on: _l, last_rating: _r, tasting_count: _t, ...base } = blankDrink('wine')
 const item = (name: string, tastings = 0): ImportItem => ({ ...base, name, tastings: Array.from({ length: tastings }, () => ({ drunk_on: '2026-09-01', rating: null, note: null })) })
@@ -344,6 +344,19 @@ describe('importItems till ett konto: avbrott, tak och för stora rader', () => 
     spy.mockReset().mockImplementation(async (chunk) => (endSession(), chunk.length))
     await expect(importItems(many(100), false)).rejects.toBeInstanceOf(SessionEndedError)
     expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  // Kvotbatch 2026-12-23, omgång 3: Konto läser filen innan importen börjar, och ett kontobyte däremellan syntes inte.
+  it('tog sessionen slut innan importen började skrivs ingenting, varken i kontot eller lokalt', async () => {
+    const spy = vi.spyOn(api, 'importDrinks').mockImplementation(async (chunk) => chunk.length)
+    const setItem = vi.fn()
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem, removeItem: () => undefined })
+    const session = currentSession()
+    endSession()
+    for (const guest of [false, true]) await expect(importItems([item('a')], guest, undefined, undefined, session)).rejects.toBeInstanceOf(SessionEndedError)
+    expect(spy).not.toHaveBeenCalled()
+    expect(setItem).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 
   it('429 väntas ut och samma bit skickas igen, ingen rad två gånger', async () => {

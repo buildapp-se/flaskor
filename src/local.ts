@@ -197,10 +197,11 @@ export class ImportAbortedError extends FatalError {
  * listan orörd. Kontot får dem via samma route som gästuppladdningen, i bitar: en rad som inte ryms i ett anrop
  * fäller importen innan något skickats (ImportTooLargeError), 429 väntas ut, och ett annat fel kastar
  * ImportAbortedError med antalet rader som kom fram, så anroparen kan fortsätta därifrån. Ger antalet tillagda rader.
+ * En anropare som väntat på något först (filen läses) skickar med sessionen den började i, annars hamnar raderna i nästa konto.
  */
-export async function importItems(items: ImportItem[], guest: boolean, wait?: (ms: number) => Promise<void>, onWait?: (waiting: boolean) => void): Promise<number> {
+export async function importItems(items: ImportItem[], guest: boolean, wait?: (ms: number) => Promise<void>, onWait?: (waiting: boolean) => void, session = currentSession()): Promise<number> {
+  session.throwIfAborted()
   if (!guest) {
-    const session = currentSession()
     // ponytail: routen svarar inte med id:n, så en logg över ett anrop (IMPORT_ROW_TASTINGS_MAX avsmakningar eller
     // IMPORT_BYTES_MAX byte) kan inte skickas efteråt. Hellre nej än en tyst kapning.
     if (items.some((i) => fitTastings(i) !== i || bytes(i) > IMPORT_BYTES_MAX)) throw new ImportTooLargeError('a row does not fit in one import call')

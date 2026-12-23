@@ -373,13 +373,12 @@ function ExportCard({ load }: { load: () => Promise<ExportData> }) {
       setError(true)
     }
   }
-  async function send(items: ImportItem[]) {
-    const session = currentSession()
+  async function send(items: ImportItem[], session = currentSession()) {
     setBusy(true)
     setRest(null)
     setMessage(S.exportData.importing)
     try {
-      setMessage(S.exportData.imported(items.length === 0 ? 0 : await importItems(items, guest)))
+      setMessage(S.exportData.imported(items.length === 0 ? 0 : await importItems(items, guest, undefined, undefined, session)))
     } catch (err) {
       if (session.aborted) return
       if (err instanceof ImportAbortedError) {
@@ -391,16 +390,20 @@ function ExportCard({ load }: { load: () => Promise<ExportData> }) {
     setBusy(false)
   }
   async function importFile(picked: File) {
+    // Före läsningen: byts kontot medan filen läses ska raderna inte in i det nya.
+    const session = currentSession()
     let items
     try {
       if (picked.size > IMPORT_FILE_MAX) throw new FatalError('file too large')
       items = parseExport(await picked.text())
     } catch {
+      if (session.aborted) return
       setRest(null)
       setMessage(S.exportData.importBad)
       return
     }
-    await send(items)
+    if (session.aborted) return
+    await send(items, session)
   }
   return (
     <section className="fl-card fl-account__card">
