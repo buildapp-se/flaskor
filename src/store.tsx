@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { UnauthorizedError } from '../shared/errors.ts'
 import type { Drink, DrinkInput, DrinkPatch, ImportItem } from '../shared/types.ts'
 import { api } from './api.ts'
+import { latest } from './latest.ts'
 import { importItems, localBackend, localDrinks, localSaves, restorable, type Backend } from './local.ts'
 import { patient } from './patient.ts'
 import { currentSession, during, endSession, SessionEndedError } from './session.ts'
@@ -75,6 +76,7 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
   }, [notice])
   const [error, setError] = useState<string | null>(null)
   const [undo, setUndoLabel] = useState<string | null>(null)
+  const [startPatch] = useState(() => latest<number>())
   const undoFn = useRef<(() => Promise<void>) | null>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -166,8 +168,11 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
       async patch(id, patch) {
         // Optimistiskt: raden ändras direkt, servern bekräftar eller listan laddas om.
         mutate((list) => list.map((d) => (d.id === id ? { ...d, ...patch } : d)))
+        // Bara svaret på den senaste ändringen: ett äldre bär ett antal från före nästa tryck, och trycket efter räknade då från det.
+        const isLatest = startPatch(id)
         try {
-          replace(await during(currentSession(), () => backend.patchDrink(id, patch)))
+          const row = await during(currentSession(), () => backend.patchDrink(id, patch))
+          if (isLatest()) replace(row)
         } catch (err) {
           await recover(err)
         }
@@ -240,7 +245,7 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
       },
       dismissUndo,
     }),
-    [guest, backend, onSignIn, notice, drinks, error, reload, replace, fail, recover, setWaiting, mutate, undo, dismissUndo],
+    [guest, backend, onSignIn, notice, drinks, error, reload, replace, fail, recover, setWaiting, mutate, undo, dismissUndo, startPatch],
   )
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
