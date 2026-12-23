@@ -48,6 +48,7 @@ export function Wishlist() {
   const [pickingStore, setPickingStore] = useState(false)
   const [stock, setStock] = useState<Record<number, Stock>>({})
   const [checking, setChecking] = useState(false)
+  const [missed, setMissed] = useState(0)
   const [startCheck] = useState(() => latest<'stock'>())
 
   if (drinks === null) return <div className="fl-muted">{S.loading}</div>
@@ -64,7 +65,7 @@ export function Wishlist() {
   /**
    * Lagret för hela listan i vald butik, fyra åt gången. Samma mönster som bulkimportens uppslag av
    * artikelnummer: klienten anropar den vanliga routen flera gånger, ingen ny Worker-route, ingen kö.
-   * En rad som misslyckas hoppas över i stället för att sänka hela körningen.
+   * En rad som misslyckas hoppas över i stället för att sänka hela körningen, och räknas i missed.
    */
   async function checkAll(storeId: string) {
     const session = currentSession()
@@ -73,6 +74,7 @@ export function Wishlist() {
     const rows = wished.filter(hasStock)
     setChecking(true)
     setStock({})
+    setMissed(0)
     for (let i = 0; i < rows.length; i += 4) {
       // Paus mellan batcharna (2026-09-11): utan den gick alla anrop inom samma sekund och
       // Systembolaget stängde av stockbalance-scopet på frontendnyckeln, se HANDOFF.md.
@@ -81,6 +83,7 @@ export function Wishlist() {
       const batch = await Promise.allSettled(rows.slice(i, i + 4).map(async (d) => [d.id, await checkStock(d.id, storeId)] as const))
       if (!isLatest()) return
       const done = batch.filter((r): r is PromiseFulfilledResult<readonly [number, Stock]> => r.status === 'fulfilled')
+      setMissed((n) => n + batch.length - done.length)
       if (done.length > 0) setStock((prev) => ({ ...prev, ...Object.fromEntries(done.map((r) => r.value)) }))
     }
     setChecking(false)
@@ -190,6 +193,11 @@ export function Wishlist() {
                 {checking ? S.stock.loading : S.stock.checkAll(checkable)}
               </button>
               {Object.keys(stock).length > 0 && <div className="fl-small fl-muted">{S.stock.summary(inStore, Object.keys(stock).length)}</div>}
+              {missed > 0 && !checking && (
+                <div className="fl-error" role="status">
+                  {S.stock.failedSome(missed, checkable)}
+                </div>
+              )}
             </>
           )}
         </div>

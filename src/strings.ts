@@ -368,6 +368,7 @@ export const S = {
     empty: 'Slut i butiken',
     notCarried: 'Förs inte i butiken',
     failed: 'Lagret gick inte att hämta.',
+    failedSome: (n: number, of: number) => `Lagret gick inte att hämta för ${n} av ${of}. Försök igen.`,
     hint: 'Saldot kommer från Systembolaget och kan ligga någon timme efter.',
   },
   search: {
