@@ -75,10 +75,11 @@ function SignedInAccount({ onAccountChanged }: { onAccountChanged: () => void })
 
   async function remove() {
     if (!armed) return setArmed(true)
+    const session = currentSession()
     setBusy(true)
     try {
       await api.deleteAccount()
-      await deleteFirebaseUser()
+      await deleteFirebaseUser(session)
     } catch (err) {
       setMessage(err instanceof FatalError ? S.error.generic : authErrorMessage(err))
       setBusy(false)

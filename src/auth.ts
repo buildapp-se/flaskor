@@ -137,8 +137,10 @@ function forgetCellar(): void {
 /**
  * Tar bort Firebase-kontot. Kastar auth/requires-recent-login om inloggningen är gammal; då loggas man in igen och försöker på nytt.
  * Den cachade källaren rensas först (OWASP 2026-11-24): hushållet är redan raderat på servern när den här körs.
+ * `session` är den som gällde vid trycket: har kontot bytts under tiden är currentUser någon annan, som inte ska raderas.
  */
-export async function deleteFirebaseUser(): Promise<void> {
+export async function deleteFirebaseUser(session: AbortSignal): Promise<void> {
+  session.throwIfAborted()
   forgetCellar()
   const { auth, mod } = await firebase()
   if (auth.currentUser) await mod.deleteUser(auth.currentUser)
