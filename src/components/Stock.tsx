@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NotFoundError } from '../../shared/errors.ts'
 import type { Drink, Stock as StockValue } from '../../shared/types.ts'
 import { api } from '../api.ts'
+import { latest } from '../latest.ts'
 import { usePersisted } from '../persist.ts'
 import { useStore as useData } from '../store.tsx'
 import { S } from '../strings.ts'
@@ -76,6 +77,7 @@ export function Stock({ drink }: { drink: Drink }) {
   const [value, setValue] = useState<StockValue | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [startCheck] = useState(() => latest<'stock'>())
 
   if (!hasStock(drink)) return null
   if (guest)
@@ -91,14 +93,18 @@ export function Stock({ drink }: { drink: Drink }) {
     )
 
   async function check(id: string) {
+    // Byts butiken medan den förras saldo hämtas ska det svaret inte stå under den nya butikens namn.
+    const isLatest = startCheck('stock')
     setBusy(true)
     setError(null)
+    setValue(null)
     try {
-      setValue(await checkStock(drink.id, id))
+      const found = await checkStock(drink.id, id)
+      if (isLatest()) setValue(found)
     } catch {
-      setError(S.stock.failed)
+      if (isLatest()) setError(S.stock.failed)
     } finally {
-      setBusy(false)
+      if (isLatest()) setBusy(false)
     }
   }
 

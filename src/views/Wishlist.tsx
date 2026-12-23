@@ -6,6 +6,7 @@ import { Rating } from '../components/Rating.tsx'
 import { Locked } from '../components/Locked.tsx'
 import { checkStock, hasStock, StorePicker, stockText, useSavedStore } from '../components/Stock.tsx'
 import { IconArrow, IconExternal, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
+import { latest } from '../latest.ts'
 import { usePersisted } from '../persist.ts'
 import { compare, DEFAULT_DIR, priceOf, type SortDir, type SortKey } from '../sort.ts'
 import { currentSession } from '../session.ts'
@@ -47,6 +48,7 @@ export function Wishlist() {
   const [pickingStore, setPickingStore] = useState(false)
   const [stock, setStock] = useState<Record<number, Stock>>({})
   const [checking, setChecking] = useState(false)
+  const [startCheck] = useState(() => latest<'stock'>())
 
   if (drinks === null) return <div className="fl-muted">{S.loading}</div>
   const wished = drinks.filter((d) => !d.owned)
@@ -66,6 +68,8 @@ export function Wishlist() {
    */
   async function checkAll(storeId: string) {
     const session = currentSession()
+    // Byts butiken under körningen tar den nya körningen över: två butikers saldon får inte blandas.
+    const isLatest = startCheck('stock')
     const rows = wished.filter(hasStock)
     setChecking(true)
     setStock({})
@@ -73,8 +77,9 @@ export function Wishlist() {
       // Paus mellan batcharna (2026-09-11): utan den gick alla anrop inom samma sekund och
       // Systembolaget stängde av stockbalance-scopet på frontendnyckeln, se HANDOFF.md.
       if (i > 0) await new Promise((r) => setTimeout(r, 400))
-      if (session.aborted) return
+      if (session.aborted || !isLatest()) return
       const batch = await Promise.allSettled(rows.slice(i, i + 4).map(async (d) => [d.id, await checkStock(d.id, storeId)] as const))
+      if (!isLatest()) return
       const done = batch.filter((r): r is PromiseFulfilledResult<readonly [number, Stock]> => r.status === 'fulfilled')
       if (done.length > 0) setStock((prev) => ({ ...prev, ...Object.fromEntries(done.map((r) => r.value)) }))
     }
