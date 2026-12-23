@@ -5,7 +5,7 @@ import { api } from './api.ts'
 import { latest } from './latest.ts'
 import { importItems, localBackend, localDrinks, localSaves, restorable, type Backend } from './local.ts'
 import { patient } from './patient.ts'
-import { putRow } from './rows.ts'
+import { addRow, putRow } from './rows.ts'
 import { currentSession, during, endSession, SessionEndedError } from './session.ts'
 import { S } from './strings.ts'
 import { writeGuard } from './writeGuard.ts'
@@ -160,9 +160,9 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
 
   /** Radens svar från servern. `show` är falskt för ett äldre svar än radens senaste ändring. */
   const replace = useCallback(
-    (row: Drink, show = true) => {
-      confirmed.current = putRow(confirmed.current, row)
-      if (show) mutate((list) => putRow(list, row))
+    (row: Drink, show = true, put = putRow) => {
+      confirmed.current = put(confirmed.current, row)
+      if (show) mutate((list) => put(list, row))
       // Servern svarar igen.
       setError((e) => (e === S.error.offline ? null : e))
     },
@@ -206,15 +206,25 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
         const byId = new Map(changes)
         mutate((list) => list.map((d) => (byId.has(d.id) ? { ...d, ...byId.get(d.id) } : d)))
         const rows = new Map<number, Drink>()
+        const newest = new Map<number, () => boolean>()
         try {
           await guard.write(async () => {
             for (const [id, p] of changes) {
-              const row = await patient(session, () => backend.patchDrink(id, p), setWaiting)
+              const row = await patient(
+                session,
+                () => {
+                  newest.set(id, startPatch(id))
+                  return backend.patchDrink(id, p)
+                },
+                setWaiting,
+              )
               rows.set(id, row)
               replace(row, false)
             }
           })
-          mutate((list) => [...rows.values()].reduce(putRow, list))
+          // En rad som ändrats igen medan resten väntade behåller den ändringen.
+          const current = [...rows.values()].filter((row) => newest.get(row.id)!())
+          mutate((list) => current.reduce(putRow, list))
         } catch (err) {
           await recover(err)
         }
@@ -223,7 +233,7 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
       async add(input) {
         const session = currentSession()
         const row = await guard.write(() => during(session, () => backend.createDrink(input)))
-        replace(row)
+        replace(row, true, addRow)
         if (guest && remindAt(localSaves())) setNotice(S.guest.saved)
         return row
       },
