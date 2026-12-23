@@ -471,5 +471,38 @@ Granskning av dagens ändringar (`3117f52` till `0bd8131`). Fyra fel, alla från
 - [x] `[P1]` (`beaf8cc`) Medan en massflytt väntade på minuttaket: en flaska man tog bort kom tillbaka i listan, och ett tryck på Köpte fler skrevs över med det gamla antalet på skärmen. Servern hade rätt hela tiden. Kom från `7331e68`. Test för den borttagna raden i `src/rows.test.ts`, antalet bara i webbläsarkörningen.
 - [x] `[P2]` (`22bd4d6`) Bytte man flik medan en import väntade byttes "Många på en gång" mot "Något gick fel", som stod kvar fast importen lyckades. Bara webbläsarkörningen.
 - [x] `[P3]` (`b46ee4f`) Tillbaka, framåt och tillbaka igen hamnade överst i listan i stället för där den lämnades. Bara webbläsarkörningen.
-- [ ] `[P2]` Tappar man nätet när man trycker Ångra efter en massborttagning försvinner Ångra, och raderna går inte att få tillbaka. Reproducerat i `probe.mjs`. Äldre än idag (`runUndo` stänger rutan innan den kört).
+- [x] `[P2]` (rättad i omgång 6) Tappar man nätet när man trycker Ångra efter en massborttagning försvinner Ångra, och raderna går inte att få tillbaka. Reproducerat i `probe.mjs`. Äldre än idag (`runUndo` stänger rutan innan den kört).
 - [ ] `[P3]` På 393 px går importens granskningssida att rulla 4 px i sidled: `.fl-chips--scroll` har marginalen -20 px men sidan 16 px. Äldre än idag.
+
+## Kvotbatch 2026-12-23, omgång 6
+
+Felinjektion: vad som händer med det någon skrivit in när något går sönder halvvägs. Webbläsarskripten (`faults.mjs`, `extra.mjs`, `full.mjs` och `day.mjs` i lanens temp-mapp `kvot6-flaskor`, headless Chromium mot `vite` med låtsad inloggning och låtsat API) och `worker/test/faults.test.ts` (riktig Worker och lokal D1). Workern är `1a44f50`, klienten `23429bc`. Det som står nedan var rött mot koden före och grönt efter, om inget annat sägs.
+
+| Skrivning | Sanningen | Bekräftad | Obekräftat |
+| --- | --- | --- | --- |
+| Ny flaska, avsmakning, import till kontot | D1 | när svaret kommit | formuläret, filens rest eller utkastet står kvar, nytt försök har samma nyckel |
+| Antal, Ändra, Köpt, massflytt | D1 | när svaret kommit | listan hämtas om; går det inte visas den senast bekräftade med felet överst |
+| Borttagning, massborttagning | D1 | när svaret kommit | listan hämtas om; det som är borta går att ångra i tio minuter, bara i minnet |
+| Gästens flaskor | `localStorage` (`flaskor.local`) | direkt | tas bort lokalt först när kontot svarat |
+| Importutkastet | `localStorage` (`flaskor.importDraft`) | direkt | krymper för varje sparad rad |
+| Gå med, radera konto | D1 | när svaret kommit | en transaktion för medlemskapet; klienten frågar servern vilket hushåll det blev |
+
+- [x] `[P1]` Gick inloggningens token inte att förnya (nätet borta) skickades anropet utan huvud, fick 401, och användaren loggades ut och förlorade importutkastet. Nu ett nätfel som vilket som helst. Ett riktigt 401 provar en ny token en gång först (datorns klocka kan gå fel), aldrig efter ett kontobyte. Test i `src/api.test.ts`.
+- [x] `[P1]` Workern svarade 401 också när Googles nycklar inte gick att hämta, alltså utloggning för alla vid ett avbrott hos Google. Nu 503.
+- [x] `[P1]` Kom svaret bort efter att servern sparat gav nästa försök en dubblett: ny flaska, avsmakning, AI-import, JSON-import (100 rader av 60) och gästens uppladdning (90 av 50). Nu bär varje sådant anrop en nyckel (CONTEXT §Arkitektur).
+- [x] `[P1]` Två flikar som loggade in samtidigt laddade båda upp gästens flaskor (100 av 50). Nyckeln räknas ur innehållet, så den är lika i båda. Uppladdningen rensar inte heller längre en flaska som en annan flik sparat under tiden.
+- [x] `[P1]` Två enheter räknade antalet från var sin skärm: 5 flaskor, två druckna på den ena och en på den andra blev 4. Nu 2, klienten skickar antalet den räknade från.
+- [x] `[P1]` Ändra sparade alla fält och skrev över det någon annan ändrat under tiden. Nu bara de fält som ändrats.
+- [x] `[P1]` Dog fliken mitt i en AI-import och listan lästes in igen kom sparade rader två gånger. Utkastet skrivs nu från första raden och bär nycklar och valda mål.
+- [x] `[P2]` Dog anropet mellan två skrivningar i Workern: importen gav flaskor utan logg, inbjudningskoden förbrukades utan att någon gick med, och ett raderat konto lämnade flaskorna kvar. Nu en transaktion var.
+- [x] `[P2]` Ångra försvann vid nätfel. Nu står den kvar tills allt är tillbaka, och nästa tryck gör bara resten.
+- [x] `[P2]` En massåtgärd stannade vid en rad som redan tagits bort på en annan enhet, och en borttagning vars svar kom bort gick inte att ångra.
+- [x] `[P2]` Köpt stängde rutan innan det sparats, så antal och pris försvann utan nät. Nu står rutan kvar med felet i sig. Skärmbilder på 393 och 1 280 px.
+- [x] `[P2]` Sidan blev vit när webbläsaren spärrar lagring helt. Nu går den att använda (`src/storage.ts`).
+- [x] `[P2]` Kom nätet tillbaka stod felet och den gamla listan kvar tills fliken bytts, och den som öppnat sidan utan nät fick inloggningen tills sidan laddats om. Fallet med inloggningen är bara kört mot den nya koden.
+- [x] `[P3]` Ett flikbyte hämtade listan två gånger. Gå med i ett hushåll sa "Något gick fel" fast det gått bra. Radera kontot utan nät sa att inloggningen misslyckats.
+
+Kört utan fynd: 409, 429 och 500 när en flaska sparas, full lagring som gäst, fyra snabba tryck på Drack en. Ett dygn med snabb klocka (288 flikbyten, 200 rader): lyssnare 789 före och efter, noder 6 694 före och efter, minne 16,4 till 17,2 MB, 312 listhämtningar. Nycklarna i `sb_meta` städas av nattjobbet efter 30 dagar (test).
+
+- [ ] `[P3]` Kommer varken svaret eller listan fram efter ett tryck på antalet skickas nästa tryck som ett bestämt antal, så en ändring på en annan enhet just då kan skrivas över (`shortcut:` i `src/store.tsx`). En nyckel per tryck löser det.
+- [ ] `[P3]` Dör Workern precis efter att någon gått med i ett hushåll ligger det gamla, tomma hushållet kvar tillsammans med Sipdeck-kopplingar medlemmen gett det. Bara läst, inte kört.
