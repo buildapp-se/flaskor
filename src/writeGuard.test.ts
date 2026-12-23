@@ -34,6 +34,15 @@ it('också när ändringen hann bli klar före listan, och en misslyckad ändrin
   expect(await read).toBe(4)
 })
 
+it('en import, rad efter rad, ger en ny hämtning när den är klar och inte en per rad', async () => {
+  const guard = writeGuard()
+  let fetched = 0
+  const read = guard.read(async () => ++fetched)
+  for (let i = 0; i < 20; i++) await guard.write(() => new Promise<void>((r) => setTimeout(r, 1)))
+  await read
+  expect(fetched).toBe(2)
+})
+
 it('utan ändringar räcker en hämtning', async () => {
   let fetched = 0
   expect(await writeGuard().read(async () => ++fetched)).toBe(1)

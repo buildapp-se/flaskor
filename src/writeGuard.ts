@@ -1,3 +1,6 @@
+/** Så länge ska det vara lugnt innan listan hämtas: en import sparar rad efter rad, och pausen mellan två rader är inte slutet. */
+const QUIET_MS = 300
+
 export interface WriteGuard {
   write<T>(fn: () => Promise<T>): Promise<T>
   read<T>(fetch: () => Promise<T>): Promise<T>
@@ -18,18 +21,20 @@ export function writeGuard(): WriteGuard {
       try {
         return await fn()
       } finally {
-        if (--active === 0) {
-          for (const wake of waiting) wake()
-          waiting = []
-        }
+        if (--active === 0)
+          setTimeout(() => {
+            if (active > 0) return
+            for (const wake of waiting) wake()
+            waiting = []
+          }, QUIET_MS)
       }
     },
     async read(fetch) {
       for (;;) {
+        if (active > 0) await new Promise<void>((resolve) => waiting.push(resolve))
         const before = started
         const value = await fetch()
         if (active === 0 && started === before) return value
-        if (active > 0) await new Promise<void>((resolve) => waiting.push(resolve))
       }
     },
   }
