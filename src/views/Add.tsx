@@ -54,6 +54,8 @@ export function Add({ q: asked = '' }: { q?: string }) {
   const [locked, setLocked] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState(asked)
+  /** Rutan ändrad sedan senaste hämtningen: då behövs Hämta igen, också ovanför en förhandsvisning. */
+  const [typed, setTyped] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [fetchedAt, setFetchedAt] = useState<string | null>(null)
   const [editingWindow, setEditingWindow] = useState(false)
@@ -82,6 +84,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
     event.preventDefault()
     const q = query.trim()
     if (q === '') return
+    setTyped(false)
     if (looksLikeEan(q)) return runScan({ ean: q.replace(/\s/g, '') })
     // Rena bokstäver är ett namn: sök direkt. Med siffror i får /api/systembolaget försöka först och
     // namnsöket ta vid på 400, så "Absolut 100" fungerar utan att vi bygger en egen gissning på klienten.
@@ -239,12 +242,12 @@ export function Add({ q: asked = '' }: { q?: string }) {
         <h1>{S.add.title}</h1>
       </div>
       <form className="fl-add__form" onSubmit={fetchPreview}>
-        <input className="fl-input" inputMode="url" placeholder={S.add.placeholder} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+        <input className="fl-input" inputMode="url" placeholder={S.add.placeholder} value={query} onChange={(e) => { setQuery(e.target.value); setTyped(true) }} autoFocus />
         <div className="fl-small fl-muted">
           {asked !== '' && found !== null ? S.sipdeck.fromShopping : S.add.hint} {fetchedAt && S.add.fetched(dateShort(fetchedAt))}
         </div>
         {error && <div className="fl-error">{error}</div>}
-        {!preview && query.trim() !== '' && (
+        {(!preview || typed) && query.trim() !== '' && (
           <button className="fl-btn fl-btn--secondary" type="submit" disabled={busy !== null}>
             {busy === 'scan' ? S.scan.scanning : busy === 'search' ? S.search.searching : busy === 'fetch' ? S.add.fetching : S.add.fetch}
           </button>
