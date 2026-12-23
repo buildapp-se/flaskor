@@ -65,12 +65,21 @@ p {
 .fl-small {
   font-size: 13px;
 }
+/* En klass med display slår webbläsarens [hidden]: listan låg kvar under tabellen i Källaren och Barskåpet (2026-12-23). */
+[hidden] {
+  display: none !important;
+}
 .fl-error {
   color: var(--fl-past);
   font-size: 13px;
 }
+/* Följer med: knapparna långt ner i detaljvyn trycks med toppen av sidan utom synhåll. */
 .fl-error--bar {
-  padding: var(--fl-s3) 20px 0;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--fl-bg);
+  padding: var(--fl-s3) 20px;
 }
 
 /* ── Byggstenar ───────────────────────────────────────── */
@@ -483,9 +492,11 @@ p {
     font-size: 34px;
     line-height: 1;
   }
-  .fl-head,
-  .fl-error--bar {
+  .fl-head {
     padding: 0 4px;
+  }
+  .fl-error--bar {
+    padding: 8px 4px;
   }
   .fl-bottom {
     position: sticky;

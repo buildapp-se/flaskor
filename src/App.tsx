@@ -193,7 +193,7 @@ function Shell() {
             </button>
           </div>
         )}
-        {error && <div className="fl-error fl-error--bar">{error}</div>}
+        {error && <div className="fl-error fl-error--bar" role="alert">{error}</div>}
         {route.view === 'cellar' && <Cellar />}
         {route.view === 'wishlist' && <Wishlist />}
         {route.view === 'bar' && <Bar />}
