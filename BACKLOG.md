@@ -444,3 +444,21 @@ All källkod läst i sin helhet, med tester, migreringar och workflows (inte fix
 - [x] `[P3]` (`88f5068`) Antalet i AI-importens tabell kunde bli 2,5 (inklistrat), och en export med en sådan rad nekas vid import. Nu alltid heltal.
 - [ ] `[P2]` **Val för Patrik:** nya viner får inget Vivino-betyg när de sparas, fast CONTEXT §Vivino-betyg och beslut 35 säger det. `withVivino` i `worker/src/index.ts` hoppar över raden när `vivino_rating` finns med, och appen skickar alltid `null`. Betyget kommer med nattjobbet (20 viner per natt) eller uppdatera-knappen. Att slå på det igen kostar en hämtning på 1,7 MB per sparat vin, också för varje rad i en bulkimport, så sparandet tar längre tid. Alternativet är att låta natten sköta det och rätta texten.
 - [ ] `[P3]` Obekräftat val: "Öppna en" i Barskåpet när en flaska redan är öppen sätter nivån till full, och det som var kvar i den gamla räknas inte. Kan vara avsikten.
+
+## Kvotbatch 2026-12-23, omgång 4
+
+Appen använd som en människa i headless Chromium mot `vite` med låtsad inloggning och låtsat API: gäst från första besöket till sparad flaska med bara tangentbord (1 280 px) och bara tryck (393 px), inloggad med 0 till 60 rader, långa svenska namn, utan nät, långsamma svar, omladdning mitt i och zoom (640 och 320 px bredd utan sidscroll). Skripten ligger i lanens temp-mapp `kvot4-flaskor`. Webbläsarkörningarna var röda på koden före och gröna efter, och varje ny testfil är bevisad genom att koden brutits en gång, där inget annat står.
+
+- [x] `[P1]` (`7331e68`) Efter Drack en, Köpte fler eller Ändra försvann "Drucken" ur raden, och togs flaskan sedan bort lade Ångra tillbaka den utan sina avsmakningar. Serverns svar på en enskild rad bär alltid noll avsmakningar, och listan tog det för sant. `log.mjs`: 0 av 1 anteckning tillbaka före, 1 av 1 efter. `src/rows.ts`.
+- [x] `[P1]` (`71129fa`) Utan nät stängdes Ändra och texten försvann, och antalet stod kvar på ett tal som aldrig sparats. Nu står formuläret kvar tills servern svarat, listan går tillbaka till det sparade, och Ångra efter massflytt gäller bara raderna som flyttades. En lista som var på väg under ett tryck skrev dessutom tillbaka det gamla antalet: två tryck från 5 gav 4, nu 3 (`src/writeGuard.ts`).
+- [x] `[P1]` (`107e0b6`) AI-importen: svar från en övergiven lista kunde hamna på fel vin i nästa, "inget svar" kallades "Hittades inte", och en omskriven 6:a i antalet blev 16. Nu finns Hämta igen.
+- [x] `[P1]` (`69c36ff`) Enter på Drack en i en rad räknade ner och öppnade dessutom flaskan.
+- [x] `[P2]` (`86243ef`) En flaska långt ner i listan öppnades en bit ner i detaljvyn, och tillbaka hamnade man överst. Nu överst respektive på samma ställe.
+- [x] `[P2]` (`65d5421`) Sökningen krävde hela frasen i ett fält, så "barolo 2019" gav inget. Varje ord får nu träffa valfritt fält, också i butiksväljaren.
+- [x] `[P2]` (`7aa9f8e`) "Släng dem" under Konto och "Ta bort anteckningen" raderade på ett tryck utan ångra. Nu två tryck, som Ta bort flaskan.
+- [x] `[P2]` (`0025b90`) Kolla lagret för alla sa inget när Systembolaget inte svarade. Inget eget enhetstest, bara webbläsarkörningen.
+- [x] `[P3]` (`b95e0a0`) Lägg till sparade ett drickfönster på år 20 till 30. Samma krav som i Ändra nu.
+- [x] `[P3]` (`ac01aa8`) Med en förhandsvisning framme fanns ingen knapp för att hämta ett nytt nummer. Inget eget enhetstest, bara webbläsarkörningen.
+- [x] `[P2]` (`aa028a5`) Nya tester för otestad kod i Workern: avsmakningar, uppdatering, lager och export når inte ett annat hushåll, och en trasig rad i nattens skrivning tar inte de andra med sig. Ingen bugg hittad där.
+- [ ] `[P3]` Laddas sidan om mitt i Ändra försvinner det man skrivit. Importens utkast överlever, formuläret gör det inte.
+- [ ] `[P3]` Under cirka 200 px bredd (telefon med 200 % sidzoom) ger långa namn sidscroll. 320 px, gränsen i WCAG 1.4.10, klaras.
