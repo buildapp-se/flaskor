@@ -5,6 +5,7 @@ import { detailPath, navigate } from '../hash.ts'
 import { Rating } from '../components/Rating.tsx'
 import { IconArrow, IconChevron, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
 import { usePersisted } from '../persist.ts'
+import { matchesWords } from '../search.ts'
 import { compare, DEFAULT_DIR, valueOf, type SortDir, type SortKey } from '../sort.ts'
 import { useBulkActions, useStore } from '../store.tsx'
 import { S } from '../strings.ts'
@@ -19,8 +20,7 @@ const BAR_HIDDEN_AT_START: ColumnKey[] = ['note', 'source']
 const BAR_SORTS = Object.keys(S.bar.sort) as ReadonlyArray<keyof typeof S.bar.sort>
 
 function matchesSpirit(d: Drink, q: string): boolean {
-  if (q === '') return true
-  return [d.name, d.producer, d.category, d.style, d.note].some((f) => f?.toLowerCase().includes(q))
+  return matchesWords([d.name, d.producer, d.category, d.style, d.note], q)
 }
 
 interface BarState {

@@ -4,6 +4,7 @@ import type { Drink, Stock as StockValue } from '../../shared/types.ts'
 import { api } from '../api.ts'
 import { latest } from '../latest.ts'
 import { usePersisted } from '../persist.ts'
+import { matchesWords } from '../search.ts'
 import { useStore as useData } from '../store.tsx'
 import { S } from '../strings.ts'
 import { Locked } from './Locked.tsx'
@@ -31,8 +32,7 @@ export function useSavedStore(): [Store | null, (id: string) => void] {
 /** Sökruta över alla butiker. Visar träffar först när något är skrivet: 455 rader hjälper ingen. */
 export function StorePicker({ onPick, autoFocus = false }: { onPick: (id: string) => void; autoFocus?: boolean }) {
   const [query, setQuery] = useState('')
-  const q = query.trim().toLowerCase()
-  const hits = q === '' ? [] : ALL.filter((s) => s.city.toLowerCase().includes(q) || s.address.toLowerCase().includes(q)).slice(0, 8)
+  const hits = query.trim() === '' ? [] : ALL.filter((s) => matchesWords([s.city, s.address], query)).slice(0, 8)
   return (
     <>
       <input className="fl-input" placeholder={S.stock.search} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus={autoFocus} />

@@ -6,6 +6,7 @@ import { Pill } from '../components/Pill.tsx'
 import { kr } from '../format.ts'
 import { IconArrow, IconChevron, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
 import { usePersisted } from '../persist.ts'
+import { matchesWords } from '../search.ts'
 import { compare, DEFAULT_DIR, valueOf, type SortDir, type SortKey } from '../sort.ts'
 import { useBulkActions, useStore } from '../store.tsx'
 import { S } from '../strings.ts'
@@ -24,8 +25,7 @@ function categoryRank(category: string): number {
 
 /** Sökningen träffar namn, ursprung, druva, årgång, och maten och kommentarerna, så "fläsk" hittar vinerna som passar. */
 export function matches(d: Drink, q: string): boolean {
-  if (q === '') return true
-  return [d.name, d.producer, d.grapes, d.region, d.country, d.vintage === null ? null : String(d.vintage), d.food, d.note, d.taste, d.style].some((f) => f?.toLowerCase().includes(q))
+  return matchesWords([d.name, d.producer, d.grapes, d.region, d.country, d.vintage === null ? null : String(d.vintage), d.food, d.note, d.taste, d.style], q)
 }
 
 const DUE: ReadonlyArray<WindowState> = ['drink', 'soon']
