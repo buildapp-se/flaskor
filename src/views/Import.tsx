@@ -228,7 +228,7 @@ export function Import() {
                         </select>
                       </td>
                       <td className="fl-table__num">
-                        <input className="fl-input fl-import__count" inputMode="numeric" value={r.count} aria-label={S.import.countOne(name)} disabled={r.dest === 'wishlist'} onChange={(e) => update(r.key, { count: Math.max(1, Number(e.target.value) || 1) })} />
+                        <input className="fl-input fl-import__count" inputMode="numeric" value={r.count} aria-label={S.import.countOne(name)} disabled={r.dest === 'wishlist'} onChange={(e) => update(r.key, { count: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} />
                       </td>
                       <td className="fl-small fl-muted">{S.import.status[r.status]}</td>
                     </tr>
