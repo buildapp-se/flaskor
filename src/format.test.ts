@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { kr, pct, temp, volume, yearRange, dateShort, articleNo, availabilityText, decimalText, isDecimal, parseDecimal } from './format.ts'
 import { S } from './strings.ts'
 
@@ -31,6 +31,14 @@ describe('format', () => {
   })
   it('datum i kort svenskt format', () => {
     expect(dateShort('2026-09-05T12:00:00Z')).toBe('5 sep 2026')
+  })
+  // D1:s datetime('now') är UTC utan Z: 23.30 på nyårsafton i UTC är 00.30 på nyårsdagen i Stockholm.
+  it('D1:s tidsstämpel läses som UTC, ett rent datum flyttas inte', () => {
+    vi.stubEnv('TZ', 'Europe/Stockholm')
+    expect(dateShort('2026-12-31 23:30:00')).toBe('1 jan 2027')
+    expect(dateShort('2026-07-01 22:30:00')).toBe('2 juli 2026')
+    expect(dateShort('2026-12-31')).toBe('31 dec 2026')
+    vi.unstubAllEnvs()
   })
   it('artikelnummer format', () => {
     expect(articleNo('7562401')).toBe(`75624${N}01`)

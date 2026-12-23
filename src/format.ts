@@ -55,9 +55,9 @@ export function temp(serve: string): string {
   return `${serve.replace(/\s*-\s*/, '–')}${NBSP}°C`
 }
 
-/** "5 sep 2026" i svensk form. */
+/** "5 sep 2026" i svensk form. D1 skriver "2026-09-05 23:30:00" i UTC utan att säga det, och Date läste det som lokal tid. */
 export function dateShort(iso: string): string {
-  return new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '')
+  return new Date(/^[\d-]{10} [\d:]+$/.test(iso) ? `${iso.replace(' ', 'T')}Z` : iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '')
 }
 
 /** "75 cl" ur volume_ml. */
