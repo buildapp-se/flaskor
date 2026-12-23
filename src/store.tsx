@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { UnauthorizedError } from '../shared/errors.ts'
+import { FatalError, UnauthorizedError } from '../shared/errors.ts'
 import type { Drink, DrinkInput, DrinkPatch, ImportItem } from '../shared/types.ts'
 import { api } from './api.ts'
 import { latest } from './latest.ts'
@@ -123,7 +123,9 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
       setError(null)
       return true
     } catch (err) {
-      fail(err)
+      // Minuttaket är nått av något som redan väntar ut det och säger det: låt den texten stå, listan hämtas om senare.
+      if (err instanceof FatalError && err.status === 429) setError((e) => e ?? S.error.generic)
+      else fail(err)
       return false
     }
   }, [keep, fail, backend, guard])
