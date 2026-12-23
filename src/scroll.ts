@@ -18,6 +18,8 @@ export function scrollFor(from: string, to: string, left: ReadonlyMap<string, nu
 export function useViewScroll(): void {
   const next = useRef<number | null>(null)
   useLayoutEffect(() => {
+    // Annars rullar webbläsaren själv före hashchange vid framåt, och listans läge sparas som flaskans.
+    window.history.scrollRestoration = 'manual'
     const left = new Map<string, number>()
     let shown = here()
     // Registreras före useRoute (som prenumererar efter målningen), alltså medan den gamla vyn och dess läge finns kvar.
