@@ -12,6 +12,9 @@ describe('caviste-länken', () => {
     expect(parseCavisteUrl(URL).number).toBe('143')
     expect(parseCavisteUrl('https://caviste.se/cav/cav0007-nagot/').number).toBe('7')
   })
+  it('utan www eller avslutande snedstreck hämtas adressen Caviste annars omdirigerar till', () => {
+    for (const link of ['https://caviste.se/cav/cav0143-colombera-garella/', 'https://www.caviste.se/cav/cav0143-colombera-garella']) expect(parseCavisteUrl(link).url).toBe(URL)
+  })
   it('kastar på andra sajter och på sidor utan CAV-nummer', () => {
     expect(() => parseCavisteUrl('https://www.systembolaget.se/produkt/vin/x-1101/')).toThrow(/not a caviste/)
     expect(() => parseCavisteUrl('https://www.caviste.se/om-oss/')).toThrow(/no cav number/)

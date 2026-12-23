@@ -25,7 +25,8 @@ export function parseCavisteUrl(input: string): { number: string; url: string } 
   }
   const nr = url.pathname.match(/\/cav0*(\d+)/i)?.[1]
   if (!nr) throw new FatalError('no cav number in caviste link')
-  return { number: nr, url: `https://${url.hostname}${url.pathname}` }
+  // Caviste svarar 301 utan www eller avslutande snedstreck, och omdirigeringar följs inte (fetchCaviste).
+  return { number: nr, url: `https://www.caviste.se${url.pathname.replace(/\/*$/, '/')}` }
 }
 
 /** HTML-entiteter och taggar bort, blanktecken normaliserade. Cavistes text är full av &#8211; och &nbsp;. */
