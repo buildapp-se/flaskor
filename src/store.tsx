@@ -5,6 +5,7 @@ import { api } from './api.ts'
 import { latest } from './latest.ts'
 import { importItems, localBackend, localDrinks, localSaves, restorable, type Backend } from './local.ts'
 import { patient } from './patient.ts'
+import { putRow } from './rows.ts'
 import { currentSession, during, endSession, SessionEndedError } from './session.ts'
 import { S } from './strings.ts'
 import { writeGuard } from './writeGuard.ts'
@@ -160,9 +161,8 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
   /** Radens svar från servern. `show` är falskt för ett äldre svar än radens senaste ändring. */
   const replace = useCallback(
     (row: Drink, show = true) => {
-      const put = (list: Drink[]) => (list.some((d) => d.id === row.id) ? list.map((d) => (d.id === row.id ? row : d)) : [...list, row])
-      confirmed.current = put(confirmed.current)
-      if (show) mutate(put)
+      confirmed.current = putRow(confirmed.current, row)
+      if (show) mutate((list) => putRow(list, row))
       // Servern svarar igen.
       setError((e) => (e === S.error.offline ? null : e))
     },
@@ -214,7 +214,7 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
               replace(row, false)
             }
           })
-          mutate((list) => list.map((d) => rows.get(d.id) ?? d))
+          mutate((list) => [...rows.values()].reduce(putRow, list))
         } catch (err) {
           await recover(err)
         }
