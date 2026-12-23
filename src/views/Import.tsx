@@ -3,7 +3,9 @@ import type { Drink, Kind, Preview } from '../../shared/types.ts'
 import { api } from '../api.ts'
 import { kr } from '../format.ts'
 import { navigate, PATHS } from '../hash.ts'
+import { lookUp, type Found } from '../importLookup.ts'
 import { parseImport, toDrinkInput, type ImportedRow } from '../importParse.ts'
+import { latest } from '../latest.ts'
 import { patient } from '../patient.ts'
 import { usePersisted } from '../persist.ts'
 import { currentSession } from '../session.ts'
@@ -16,7 +18,7 @@ import { Bottle } from './Add.tsx'
 // visas före import, och en ångra-rad ligger kvar i tio minuter.
 
 type Dest = 'wishlist' | 'cellar' | 'bar'
-type Status = 'pending' | 'found' | 'notfound' | 'manual'
+type Status = 'pending' | 'manual' | Found['status']
 
 interface Row {
   key: number
@@ -49,6 +51,7 @@ export function Import() {
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [saving, setSaving] = useState<number | null>(null)
+  const [startLookup] = useState(() => latest<'list'>())
 
   async function copyPrompt() {
     try {
@@ -75,25 +78,26 @@ export function Import() {
     }
     const next: Row[] = parsed.map((input, key) => ({ key, input, preview: null, status: input.nr ? 'pending' : 'manual', dest: 'wishlist', count: input.count, include: true }))
     setRows(next)
+    look(next.filter((r) => r.input.nr))
+  }
+
+  /** Slår upp numren hos Systembolaget och fyller på raderna allteftersom. */
+  function look(asked: Row[]) {
     const session = currentSession()
-    // Slå upp numren hos Systembolaget, fyra i taget, och fyll på raderna allteftersom.
-    void (async () => {
-      const queue = next.filter((r) => r.input.nr)
-      const worker = async () => {
-        for (let r = queue.shift(); r; r = queue.shift()) {
-          const row = r
-          let preview: Preview | null = null
-          try {
-            preview = await patient(session, () => api.preview(row.input.nr!), setWaiting)
-          } catch {
-            if (session.aborted) return
-            preview = null
-          }
-          setRows((list) => list?.map((x) => (x.key === row.key ? { ...x, preview, status: preview ? 'found' : 'notfound', dest: fit(preview?.kind ?? x.input.kind, x.dest) } : x)) ?? null)
-        }
-      }
-      await Promise.all([worker(), worker(), worker(), worker()])
-    })()
+    const isLatest = startLookup('list')
+    const keys = new Set(asked.map((r) => r.key))
+    setRows((list) => list?.map((r) => (keys.has(r.key) ? { ...r, status: 'pending' } : r)) ?? null)
+    void lookUp(
+      asked.map((r) => ({ key: r.key, nr: r.input.nr! })),
+      (nr) => patient(session, () => api.preview(nr), setWaiting),
+      () => isLatest() && !session.aborted,
+      ({ key }, found) => setRows((list) => list?.map((x) => (x.key === key ? { ...x, ...found, dest: fit(found.preview?.kind ?? x.input.kind, x.dest) } : x)) ?? null),
+    )
+  }
+
+  function startOver() {
+    startLookup('list')
+    setRows(null)
   }
 
   function update(key: number, patch: Partial<Row>) {
@@ -142,6 +146,7 @@ export function Import() {
   }
 
   const ready = rows?.filter((r) => r.include && r.status !== 'pending').length ?? 0
+  const failed = rows?.filter((r) => r.status === 'failed') ?? []
   const pending = rows?.some((r) => r.status === 'pending') ?? false
 
   return (
@@ -183,7 +188,7 @@ export function Import() {
               </button>
             ))}
             <span className="fl-chips__sep" />
-            <button className="fl-chip" onClick={() => setRows(null)}>
+            <button className="fl-chip" disabled={saving !== null} onClick={startOver}>
               {S.import.back}
             </button>
           </div>
@@ -228,7 +233,8 @@ export function Import() {
                         </select>
                       </td>
                       <td className="fl-table__num">
-                        <input className="fl-input fl-import__count" inputMode="numeric" value={r.count} aria-label={S.import.countOne(name)} disabled={r.dest === 'wishlist'} onChange={(e) => update(r.key, { count: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} />
+                        {/* Fältet äger sin text tills det lämnas: en tömd ruta som genast blev 1 gjorde en inskriven 6:a till 16. */}
+                        <input className="fl-input fl-import__count" inputMode="numeric" defaultValue={r.count} aria-label={S.import.countOne(name)} disabled={r.dest === 'wishlist'} onChange={(e) => update(r.key, { count: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} onBlur={(e) => (e.target.value = String(r.count))} />
                       </td>
                       <td className="fl-small fl-muted">{S.import.status[r.status]}</td>
                     </tr>
@@ -238,6 +244,14 @@ export function Import() {
             </table>
           </div>
           {error && <div className="fl-error">{error}</div>}
+          {failed.length > 0 && !pending && (
+            <div className="fl-row-between" role="status">
+              <span className="fl-error">{S.import.noAnswer(failed.length)}</span>
+              <button className="fl-textbtn" type="button" disabled={saving !== null} onClick={() => look(failed)}>
+                {S.import.retry}
+              </button>
+            </div>
+          )}
           <button className="fl-btn fl-btn--primary" type="button" disabled={saving !== null || pending || ready === 0} onClick={importAll}>
             {saving !== null ? S.import.importing(saving, ready) : S.import.import(ready)}
           </button>
