@@ -1,4 +1,4 @@
-// Topplistan i butiken (migrering 0011): betyg från vinsajter ihop med spegeln, och saldot för några viner i taget.
+// Topplistan i butiken (migrering 0012): betyg från vinsajter ihop med spegeln, och saldot för några viner i taget.
 // Betygen samlas in av scripts/ratings.ts och postas hit med tjänstenyckeln; Workern hämtar aldrig själv från sajterna.
 import { FatalError, NotFoundError } from '../../shared/errors.ts'
 import { RATING_SOURCES, STOCK_BATCH, vintageMatch, type RatingRow, type RatingSource, type RatingsImport, type RatingsResult, type TopRating, type TopStock, type TopWine } from '../../shared/ratings.ts'

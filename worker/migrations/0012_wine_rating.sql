@@ -1,4 +1,4 @@
--- Migration number: 0011 	 2026-12-25
+-- Migration number: 0012 	 2026-12-25
 -- Betyg från vinsajter per artikelnummer (vyn Topplistan i butiken). Fylls för hand med `npm run ratings`, aldrig av cron.
 -- Bara fakta: nummer, årgång, poäng, omdöme i ett ord, länk och datum. Inga smaktexter, och inga betyg i det publika repot.
 -- `number` är hela artikelnumret (sb_product.number), upplöst av skriptet: sajterna skriver ofta det korta utan förpackningssiffror.

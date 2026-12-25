@@ -161,7 +161,7 @@ async function route(request: Request, env: GateEnv): Promise<unknown> {
     const proof = service(who)
     return assortment(await readJson(request, ASSORTMENT_BODY_MAX), env.DB, proof)
   }
-  // Betygen till Topplistan i butiken (migrering 0011): scripts/ratings.ts, för hand.
+  // Betygen till Topplistan i butiken (migrering 0012): scripts/ratings.ts, för hand.
   if (method === 'POST' && path === '/api/ratings') {
     service(who)
     return importRatings(env.DB, await readJson(request, ASSORTMENT_BODY_MAX))

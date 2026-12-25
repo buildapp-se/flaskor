@@ -1,4 +1,4 @@
-// Betyg till vyn Topplistan i butiken (migrering 0011). Körs för hand, inget schema:
+// Betyg till vyn Topplistan i butiken (migrering 0012). Körs för hand, inget schema:
 //   FLASKOR_SERVICE_TOKEN=<tjänstenyckeln> npm run ratings
 //   FLASKOR_API=http://127.0.0.1:8787 för en lokal Worker, --dry för att bara läsa och räkna.
 // Läser Munskänkarnas provningar och Vinbetygets topplistor (jämförelsen står i docs/VINBETYG.md), en sida i taget med
