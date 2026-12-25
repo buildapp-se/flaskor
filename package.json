@@ -20,7 +20,8 @@
     "seed:bar": "node scripts/seed-bar.ts",
     "fix:caviste": "node scripts/caviste-images.ts",
     "stores": "node scripts/stores.ts",
-    "assortment": "node scripts/assortment.ts"
+    "assortment": "node scripts/assortment.ts",
+    "ratings": "node scripts/ratings.ts"
   },
   "dependencies": {
     "jose": "^6.2.12",

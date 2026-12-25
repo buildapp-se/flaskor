@@ -2029,6 +2029,49 @@ p {
   color: var(--fl-ink-2);
 }
 
+/* Topplistan i butiken: hyllan ska synas på armlängds avstånd, så den är större än resten av raden. */
+.fl-top {
+  align-items: start;
+  grid-template-columns: 32px 1fr;
+}
+.fl-top__stock {
+  font: var(--fl-amount);
+  font-variant-numeric: var(--fl-nums);
+  color: var(--fl-ok);
+}
+.fl-top__rating {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--fl-s2);
+  font-size: 13px;
+}
+.fl-top__rating a {
+  font-weight: 500;
+  text-decoration: none;
+}
+.fl-top__rating svg {
+  width: 12px;
+  height: 12px;
+  margin-left: 3px;
+}
+.fl-top__old {
+  color: var(--fl-soon);
+}
+.fl-top__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fl-s2);
+  margin-top: var(--fl-s2);
+  font-size: 13px;
+}
+.fl-toplink {
+  display: flex;
+  flex-direction: column;
+  padding: var(--fl-s3);
+  text-decoration: none;
+}
+
 /* iOS Safari zoomar in sidan när ett fält under 16 px får fokus, och zoomen ligger kvar efteråt. På pekskärm får
    alla fält därför 16 px; desktop behåller designens 13 och 15 px. !important eftersom fälten har egna klasser. */
 @media (pointer: coarse) {

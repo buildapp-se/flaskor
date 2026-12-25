@@ -7,6 +7,9 @@
 import { FatalError, NotFoundError, TransientError } from '../../shared/errors.ts'
 import type { Stock } from '../../shared/types.ts'
 
+/** Så länge cachas ett saldo per butik och produkt, i sekunder. */
+export const STOCK_TTL = 600
+
 export function stockUrl(store: string, productId: string): string {
   return `https://api-extern.systembolaget.se/sb-api-ecommerce/v1/stockbalance/store/${store}/${productId}`
 }

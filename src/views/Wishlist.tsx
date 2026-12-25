@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Drink, Kind, Stock } from '../../shared/types.ts'
 import { articleNo, availabilityText, decimalText, isDecimal, kr, parseDecimal } from '../format.ts'
-import { detailPath, navigate } from '../hash.ts'
+import { detailPath, navigate, PATHS } from '../hash.ts'
 import { Rating } from '../components/Rating.tsx'
 import { Locked } from '../components/Locked.tsx'
 import { checkStock, hasStock, StorePicker, stockText, useSavedStore } from '../components/Stock.tsx'
@@ -106,6 +106,11 @@ export function Wishlist() {
         <h1>{S.wishlist.title}</h1>
         <span className="fl-head__count">{S.wishlist.items(wished.length)}</span>
       </div>
+
+      <a className="fl-card fl-toplink" href={PATHS.toplist}>
+        <strong>{S.toplist.link}</strong>
+        <span className="fl-small fl-muted">{S.toplist.linkLead}</span>
+      </a>
 
       <div className="fl-toolbar">
         <label className="fl-search">

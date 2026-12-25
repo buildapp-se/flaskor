@@ -9,8 +9,9 @@ import { deleteDrink, deleteTasting, exportHousehold, forgetOnce, getDrink, impo
 import { deleteAccount, getAccount, householdOf, joinHousehold, renameHousehold } from './household.ts'
 import { findByEan, labelImage, normalizeEan, queries, rank, readLabel, searchOnce, searchProducts, validEan } from './scan.ts'
 import { authenticateSipdeck, createCode, linkedBottles, LinkError, listLinks, redeemCode, revokeLink, unlinkSelf } from './sipdeck.ts'
-import { fetchStock } from './stock.ts'
+import { fetchStock, STOCK_TTL } from './stock.ts'
 import { fetchProduct, parseProductNumber, toPreview, type Product } from './systembolaget.ts'
+import { importRatings, listToplist, stockNumbers, toplistStock } from './toplist.ts'
 import { fetchWine, findVivino, parseVivinoUrl, parseWinePage, queryFor, refreshVivino, VIVINO_MAX_AGE_DAYS, vivinoDue, vivinoPatch, vivinoToPreview } from './vivino.ts'
 
 // Inloggning (beslut 2, 2026-09-15): Firebase ID-token per användare, eller grindkoden (secreten SERVICE_TOKEN) som tjänsteåtkomst
@@ -21,9 +22,8 @@ type GateEnv = Env & { SERVICE_TOKEN?: string; GEMINI_API_KEY?: string; SB_API_K
 
 /** Nattens tak (beslut 23): så många produktsidor hämtas per körning. Rader som spegeln känner till kostar ingen sida och räknas inte. */
 const NIGHTLY_CAP = 50
-/** Cache API (2026-09-12): Systembolagets eget sök säger max-age=1800; lagret åldras fortare. */
+/** Cache API (2026-09-12): Systembolagets eget sök säger max-age=1800. */
 const SEARCH_TTL = 1800
-const STOCK_TTL = 600
 /** Vivino: så många viner får nytt betyg per natt (saknat eller äldre än 30 dagar). */
 const VIVINO_CAP = 20
 /** Tak på kroppen före JSON-tolkningen (OWASP 2026-09-16, A04). Ett foto får 3 MB, spegelbitarna 2 MB, allt annat 64 KB. */
@@ -161,6 +161,11 @@ async function route(request: Request, env: GateEnv): Promise<unknown> {
     const proof = service(who)
     return assortment(await readJson(request, ASSORTMENT_BODY_MAX), env.DB, proof)
   }
+  // Betygen till Topplistan i butiken (migrering 0011): scripts/ratings.ts, för hand.
+  if (method === 'POST' && path === '/api/ratings') {
+    service(who)
+    return importRatings(env.DB, await readJson(request, ASSORTMENT_BODY_MAX))
+  }
   if (method === 'POST' && path === '/api/scan') {
     await throttle(env.SCAN_LIMIT, who)
     return scan(await readJson(request, SCAN_BODY_MAX), env, who)
@@ -209,6 +214,16 @@ async function route(request: Request, env: GateEnv): Promise<unknown> {
     const key = env.SB_API_KEY
     const productId = await productIdOf(env.DB, drink)
     return { store, ...(await cached(`stock:${store}:${productId}`, STOCK_TTL, () => fetchStock(store, productId, key))) } satisfies Stock
+  }
+
+  // Topplistan i butiken: listan ur D1, och saldot för några av vinerna i taget.
+  if (method === 'GET' && path === '/api/toplist') return { wines: await listToplist(env.DB) }
+  if (method === 'GET' && path === '/api/toplist/stock') {
+    const numbers = stockNumbers(url.searchParams.get('numbers'))
+    if (!env.SB_API_KEY) throw new FatalError('SB_API_KEY is not configured', 500)
+    // Varje vin är en fråga till Systembolaget och räknas som ett anrop till /api/stock mot minuttaket.
+    for (let i = 1; i < numbers.length; i++) await throttle(env.LOOKUP_LIMIT, who)
+    return { stock: await toplistStock(env.DB, url.searchParams.get('store') ?? '', numbers, env.SB_API_KEY) }
   }
 
   throw new NotFoundError('no such route')

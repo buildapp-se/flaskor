@@ -14,6 +14,16 @@ Specifikation: [ADR 0001](docs/adr/0001-sipdeck-hemma.md). Byggt och live 2026-1
 - [ ] `[P1]` **Patrik:** ägar-QA av Sipdeck-kopplingen med riktiga inloggningar, sju punkter i `HANDOFF.md` §Ägar-QA efter utrullning.
 - [x] `[P3]` (reproduceras inte 2026-11-24: live-sök via `flaskor-api.buildapp.se/api/search` gav 10 träffar på "Kaffelikör", 8 på både "Kahlúa" och "Kahlua", 10 på "Glögg", "Moët", "Smögen" och "Côtes du Rhône". Systembolagets sök tål nu diakriter och hittar ingrediensnamnet; ingen kodändring) Inköpshjälpens sökord är ingrediensens svenska namn. "Kaffelikör" ger noll träffar hos Systembolaget; användaren får skriva om frågan. Ett eget sökord per ingrediens (fältet `buy` i Sipdecks `drinks.json` läses redan) om det stör. Kandidat refuserad 2026-10-31: den tog bort diakriter ur användarens sökning, men bara Kahlúa är verifierat; å, ä och ö hos Systembolaget är inte provat och kan förstöra svenska sökningar.
 
+## Topplistan i butiken, 2026-12-25
+
+Patriks idé: stå i en butik och se vilka högt betygsatta viner som finns där. Byggt på grenen `feat/topplistan-i-butiken`, hur det fungerar står i CONTEXT §Flöden, val av källor i [docs/VINBETYG.md](docs/VINBETYG.md).
+
+- [x] `[P1]` Vyn, två Worker-vägar, migrering 0011 och `npm run ratings`. Kört lokalt med riktiga betyg och riktigt sortiment, i Chrome på 390 och 1 280 px. Saldot var påhittat i den körningen, eftersom `SB_API_KEY` saknas lokalt.
+- [ ] `[P1]` Ta i drift, i den här ordningen: `npm run db:migrate:remote`, `npm run worker:deploy`, `npm run ratings` med tjänstenyckeln, sedan push till `main` för klienten.
+- [ ] `[P1]` Prova i en riktig butik att saldo och hylla stämmer, och att 40 frågor per tryck går bra hos Systembolaget (de stängde av nyckeln för en skur 2026-09-11).
+- [ ] `[P2]` **Patrik:** Munskänkarna skriver att deras material bara får användas inom föreningen, och listan syns för alla med konto. Bestäm om det är okej eller om vyn ska begränsas till ert hushåll innan appen delas.
+- [ ] `[P3]` Kör `npm run ratings` ungefär en gång i månaden. Inget schema, med flit.
+
 ## Byggt
 
 v1 byggd 2026-09-05 i chunk-läge (commits `ca195ed` till `c1de427`): tsc, 23 enhetstester, 11 Worker-tester i workerd, `vite build`, Chromium 1 280 och 390 px mot `vite dev` och `wrangler dev`. Samma kväll i molnet: D1, Worker på `flaskor-api.buildapp.se` med secret, GitHub Pages på `buildapp.se/flaskor`, 21 seedade rader. Grinden svarar 401 på fel kod live.

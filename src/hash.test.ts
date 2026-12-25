@@ -37,6 +37,7 @@ describe('hash-routing', () => {
       add: '#/lagg-till',
       import: '#/importera',
       account: '#/konto',
+      toplist: '#/topplistan',
     })
     expect(detailPath(12)).toBe('#/flaska/12')
   })
@@ -44,6 +45,9 @@ describe('hash-routing', () => {
   it('tolkar kända vyer och faller tillbaka på källaren', () => {
     navigate('#/')
     expect(useRoute()).toEqual({ view: 'cellar' })
+
+    navigate('#/topplistan')
+    expect(useRoute()).toEqual({ view: 'toplist' })
 
     navigate('#/onskelistan')
     expect(useRoute()).toEqual({ view: 'wishlist' })

@@ -19,6 +19,7 @@ import { Detail } from './views/Detail.tsx'
 import { Gate } from './views/Gate.tsx'
 import { Import } from './views/Import.tsx'
 import { Login, Verify } from './views/Login.tsx'
+import { Toplist } from './views/Toplist.tsx'
 import { Wishlist } from './views/Wishlist.tsx'
 
 const UID_KEY = 'flaskor.uid'
@@ -147,10 +148,10 @@ function Shell() {
     api.me().then((me) => setHousehold(me.household.name), () => setHousehold(null))
   }, [guest])
   useEffect(loadHousehold, [loadHousehold])
-  // Detaljvyn hör till Källaren eller Barskåpet i navigeringen, importen till Lägg till.
-  const active = route.view === 'detail' ? (drinks?.find((d) => d.id === route.id)?.kind === 'spirit' ? 'bar' : 'cellar') : route.view === 'import' ? 'add' : route.view
+  // Detaljvyn hör till Källaren eller Barskåpet i navigeringen, importen till Lägg till, topplistan till Önskelistan.
+  const active = route.view === 'detail' ? (drinks?.find((d) => d.id === route.id)?.kind === 'spirit' ? 'bar' : 'cellar') : route.view === 'import' ? 'add' : route.view === 'toplist' ? 'wishlist' : route.view
   // Fliken och skärmläsarens sidbyte säger vilken vy som är öppen, inte bara "Flaskor" (2026-11-25).
-  const viewTitle = route.view === 'detail' ? drinks?.find((d) => d.id === route.id)?.name : route.view === 'import' ? S.import.title : S.nav[route.view]
+  const viewTitle = route.view === 'detail' ? drinks?.find((d) => d.id === route.id)?.name : route.view === 'import' ? S.import.title : route.view === 'toplist' ? S.toplist.title : S.nav[route.view]
   useEffect(() => {
     document.title = viewTitle ? `${viewTitle} · ${S.appName}` : S.appName
   }, [viewTitle])
@@ -205,6 +206,7 @@ function Shell() {
         {error && <div className="fl-error fl-error--bar" role="alert">{error}</div>}
         {route.view === 'cellar' && <Cellar />}
         {route.view === 'wishlist' && <Wishlist />}
+        {route.view === 'toplist' && <Toplist />}
         {route.view === 'bar' && <Bar />}
         {route.view === 'add' && <Add key={route.q} q={route.q} />}
         {route.view === 'import' && <Import />}
