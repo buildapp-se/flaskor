@@ -46,13 +46,24 @@ export function sortWines(wines: TopWine[], sort: TopSort): TopWine[] {
 }
 
 /**
- * Vinerna som är kvar att fråga butiken om, i den ordning de ska frågas: fast sortiment först, för det står i de flesta
- * butiker, medan tillfälliga viner bara finns i några få. Därefter högst betyg.
+ * Vinerna som är kvar att fråga butiken om, i den ordning de ska frågas. `main` är det ett tryck tar.
+ * Med butikens sortimentslista: vinerna den för, högst betyg först, och resten i `extra`, senast provade först, eftersom det
+ * bara är det nytillkomna listan kan ha missat. Utan lista: allt, fast sortiment först, för det står i flest butiker.
  */
-export function toCheck(wines: TopWine[], stock: Record<string, TopStock>): TopWine[] {
-  const fixed = (w: TopWine) => (w.assortment?.startsWith('FS') ? 0 : 1)
-  // sort är stabil: betygsordningen står kvar inom varje grupp.
-  return sortWines(wines, 'rating')
-    .filter((w) => (stock[w.number]?.stock ?? null) === null)
-    .sort((a, b) => fixed(a) - fixed(b))
+export function toCheck(wines: TopWine[], stock: Record<string, TopStock>, carried: string[] | null): { main: TopWine[]; extra: TopWine[] } {
+  const left = sortWines(wines, 'rating').filter((w) => (stock[w.number]?.stock ?? null) === null)
+  // sort är stabil: betygsordningen står kvar mellan lika.
+  if (carried === null) {
+    const fixed = (w: TopWine) => (w.assortment?.startsWith('FS') ? 0 : 1)
+    return { main: left.sort((a, b) => fixed(a) - fixed(b)), extra: [] }
+  }
+  const has = new Set(carried)
+  const tasted = (w: TopWine) => w.ratings.map((r) => r.rated_on ?? '').sort().at(-1) ?? ''
+  return { main: left.filter((w) => has.has(w.number)), extra: left.filter((w) => !has.has(w.number)).sort((a, b) => tasted(b).localeCompare(tasted(a))) }
+}
+
+const WEEK_MS = 7 * 86_400_000
+/** Är butikens lista så gammal att nya viner kan saknas? Den förnyas ungefär varje vecka. */
+export function isOld(at: string, now = Date.now()): boolean {
+  return now - Date.parse(at) > WEEK_MS
 }

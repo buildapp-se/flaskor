@@ -23,6 +23,8 @@ export default defineConfig({
         display: 'standalone',
         scope: '/flaskor/',
         start_url: '/flaskor/',
+        // Långtryck på appikonen: raka vägen till vyn man vill ha i butiken.
+        shortcuts: [{ name: 'Topplistan i butiken', short_name: 'Topplistan', url: '/flaskor/#/topplistan', icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }] }],
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },

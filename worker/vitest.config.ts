@@ -69,6 +69,13 @@ export default defineConfig({
               return Response.json({ status: 0, status_verbose: 'product not found' }, { status: 404 })
             }
           }
+          // Butikernas sortimentslistor (Topplistan i butiken), påhittade: 2401 är hel, 2402 ligger nere, 2403 bär en annan butik.
+          if (url.hostname === 'raw.githubusercontent.com') {
+            const store = url.pathname.match(/\/stores\/(\d{4})\.json$/)?.[1]
+            if (store === '2402') return new Response('down', { status: 503 })
+            if (store !== '2401' && store !== '2403') return new Response('not found', { status: 404 })
+            return Response.json({ id: '2401', fetchedAt: '2026-12-11T20:04:35+00:00', products: ['1000101', '4242'] })
+          }
           if (url.hostname === 'api-extern.systembolaget.se') {
             if (request.headers.get('ocp-apim-subscription-key') !== 'test-sb') return new Response('no key', { status: 401 })
             // Två ord i frågan tvingar fram felen spegeln ska täcka: "ratelimit" ger 429, "nyckelfel" ger 401.

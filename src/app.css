@@ -2057,6 +2057,9 @@ p {
 .fl-top__old {
   color: var(--fl-soon);
 }
+.fl-top__more {
+  align-self: flex-start;
+}
 .fl-top__action {
   display: flex;
   flex-wrap: wrap;

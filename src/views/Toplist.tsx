@@ -1,22 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FatalError } from '../../shared/errors.ts'
-import { STOCK_BATCH, type TopRating, type TopStock, type TopWine } from '../../shared/ratings.ts'
+import { STOCK_BATCH, type Carried, type TopRating, type TopStock, type TopWine } from '../../shared/ratings.ts'
 import { api } from '../api.ts'
 import { Locked } from '../components/Locked.tsx'
 import { StorePicker, useSavedStore } from '../components/Stock.tsx'
-import { articleNo, checkedAt, decimalText, kr, volume } from '../format.ts'
+import { articleNo, checkedAt, dayMonth, decimalText, kr, volume } from '../format.ts'
 import { detailPath, PATHS } from '../hash.ts'
 import { IconExternal } from '../icons.tsx'
 import { latest } from '../latest.ts'
+import { patient } from '../patient.ts'
 import { usePersisted } from '../persist.ts'
 import { currentSession } from '../session.ts'
 import { useStore } from '../store.tsx'
 import { S } from '../strings.ts'
-import { CHECK_MAX, inFilter, PRICES, sortWines, toCheck, type PriceKey, type TopFilter, type TopSort } from '../toplist.ts'
+import { CHECK_MAX, inFilter, isOld, PRICES, sortWines, toCheck, type PriceKey, type TopFilter, type TopSort } from '../toplist.ts'
 import { Bottle } from './Add.tsx'
 
 // Topplistan i butiken (2026-12-25): stå i en butik, tryck en gång, se vilka högt betygsatta viner som finns på hyllan.
-// Listan kommer ur vår egen databas; Systembolaget frågas bara på knapptryck, i Önskelistans takt.
+// Listan kommer ur vår egen databas, och butikens sortimentslista säger vilka viner som är värda att fråga om.
+// Systembolaget frågas bara på knapptryck, i Önskelistans takt.
 
 interface ToplistState extends TopFilter {
   sort: TopSort
@@ -25,9 +27,11 @@ interface ToplistState extends TopFilter {
   store: string | null
   at: string | null
   stock: Record<string, TopStock>
+  /** Butikens sortimentslista, bara de betygsatta vinerna. */
+  carried: (Carried & { store: string }) | null
 }
 
-const INITIAL: ToplistState = { category: null, price: 'all', sort: 'rating', wines: null, store: null, at: null, stock: {} }
+const INITIAL: ToplistState = { category: null, price: 'all', sort: 'rating', wines: null, store: null, at: null, stock: {}, carried: null }
 
 export function Toplist() {
   const { guest } = useStore()
@@ -36,9 +40,44 @@ export function Toplist() {
   const [store, pickStore] = useSavedStore()
   const [picking, setPicking] = useState(false)
   const [checking, setChecking] = useState(false)
+  /** Minuttaket är nått och resten väntar ut det. */
+  const [waiting, setWaiting] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Butiken vars lista inte gick att hämta, eller null. */
+  const [noList, setNoList] = useState<string | null>(null)
   const [startCheck] = useState(() => latest<'stock'>())
+  const asking = useRef<{ store: string; list: Promise<string[] | null> } | null>(null)
+
+  /** Butikens lista, hämtad en gång per butik och besök. Null när den inte går att få: då frågas det i den gamla ordningen. */
+  const loadCarried = useCallback(
+    (storeId: string): Promise<string[] | null> => {
+      if (asking.current?.store === storeId) return asking.current.list
+      const mine = {
+        store: storeId,
+        list: api.carried(storeId).then(
+          (c) => {
+            if (asking.current === mine) {
+              set({ carried: { ...c, store: storeId } })
+              setNoList(null)
+            }
+            return c.numbers
+          },
+          () => {
+            // Nästa tryck får försöka igen.
+            if (asking.current === mine) {
+              asking.current = null
+              setNoList(storeId)
+            }
+            return null
+          },
+        ),
+      }
+      asking.current = mine
+      return mine.list
+    },
+    [set],
+  )
 
   useEffect(() => {
     if (guest) return
@@ -53,28 +92,41 @@ export function Toplist() {
     }
   }, [guest, set, startCheck])
 
+  const storeId = store?.id
+  useEffect(() => {
+    if (!guest && storeId !== undefined) void loadCarried(storeId)
+  }, [guest, storeId, loadCarried])
+
   // Saldot hör till butiken det hämtades i: har butiken bytts i en annan vy gäller det inte här.
   const stock = store !== null && state.store === store.id ? state.stock : {}
   const chosen = (wines ?? []).filter((w) => inFilter(w, { category, price }))
-  const left = toCheck(chosen, stock)
-  const asked = chosen.length - left.length
+  // En lista från ett tidigare besök duger när en ny inte går att hämta: datumet står bredvid.
+  const carried = store !== null && state.carried?.store === store.id ? state.carried : null
+  const { main, extra } = toCheck(chosen, stock, carried?.numbers ?? null)
+  const asked = chosen.length - main.length - extra.length
   const here = sortWines(chosen.filter((w) => (stock[w.number]?.stock ?? 0) > 0), sort)
   // Vanligaste typen först: Rött och Vitt ska synas utan att rulla chipsen.
   const inCategory = (c: string) => (wines ?? []).filter((w) => w.category === c).length
   const categories = [...new Set([...(wines ?? []).map((w) => w.category), category].filter((c) => c !== null))].sort((a, b) => inCategory(b) - inCategory(a))
 
-  async function check(storeId: string, known: Record<string, TopStock>) {
+  async function check(storeId: string, known: Record<string, TopStock>, beyond = false) {
     const session = currentSession()
     const isLatest = startCheck('stock')
-    const rows = toCheck(chosen, known).slice(0, CHECK_MAX)
     let found = known
     setChecking(true)
+    setWaiting(false)
     setError(null)
+    const saved = state.carried?.store === storeId ? state.carried.numbers : null
+    const queue = toCheck(chosen, known, (await loadCarried(storeId)) ?? saved)
+    if (session.aborted || !isLatest()) return
+    const rows = (beyond ? queue.extra : queue.main).slice(0, CHECK_MAX)
     try {
       for (let i = 0; i < rows.length; i += STOCK_BATCH) {
         if (i > 0) await new Promise((r) => setTimeout(r, 400))
         if (session.aborted || !isLatest()) return
-        const answer = await api.toplistStock(storeId, rows.slice(i, i + STOCK_BATCH).map((w) => w.number))
+        // Två tryck i rad är fler frågor än minuttaket: vänta ut det i stället för att be om ett tryck till.
+        const numbers = rows.slice(i, i + STOCK_BATCH).map((w) => w.number)
+        const answer = await patient(session, () => api.toplistStock(storeId, numbers), (on) => isLatest() && setWaiting(on))
         if (session.aborted || !isLatest()) return
         found = { ...found, ...Object.fromEntries(answer.map((s) => [s.number, s])) }
         // Först nu ersätts det gamla saldot: Kolla om utan täckning ska inte ta bort listan man redan har.
@@ -161,14 +213,22 @@ export function Toplist() {
                     {S.stock.change}
                   </button>
                 </div>
-                {(left.length > 0 || checking) && (
+                {(main.length > 0 || checking) && (
                   <button type="button" className={asked === 0 ? 'fl-btn fl-btn--primary' : 'fl-btn fl-btn--secondary'} disabled={checking} onClick={() => void check(store.id, stock)}>
-                    {checking ? S.stock.loading : asked === 0 ? S.toplist.check : S.toplist.checkMore(Math.min(left.length, CHECK_MAX))}
+                    {checking ? S.stock.loading : asked === 0 ? S.toplist.check : S.toplist.checkMore(Math.min(main.length, CHECK_MAX))}
                   </button>
                 )}
                 <div className="fl-small fl-muted" role="status">
-                  {asked === 0 ? S.toplist.matching(chosen.length, CHECK_MAX) : S.toplist.summary(here.length, asked, chosen.length)}
+                  {chosen.length === 0 ? S.toplist.noMatch : asked > 0 ? S.toplist.summary(here.length, asked, main.length) : carried ? S.toplist.expected(main.length) : S.toplist.matching(main.length)}
                 </div>
+                {carried && isOld(carried.at) && <div className="fl-small fl-muted">{S.toplist.oldList(dayMonth(carried.at))}</div>}
+                {!carried && noList === store.id && <div className="fl-small fl-muted">{S.toplist.noList}</div>}
+                {main.length === 0 && extra.length > 0 && !checking && (
+                  <button type="button" className="fl-textbtn fl-top__more" onClick={() => void check(store.id, stock, true)}>
+                    {S.toplist.beyond(Math.min(extra.length, CHECK_MAX))}
+                  </button>
+                )}
+                {waiting && checking && <div className="fl-small" role="status">{S.toplist.waiting}</div>}
                 {error && !checking && (
                   <div className="fl-error" role="alert">
                     {error}

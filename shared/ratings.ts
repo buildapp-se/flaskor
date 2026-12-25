@@ -74,3 +74,9 @@ export interface TopStock {
   stock: number | null
   shelf: string | null
 }
+
+/** GET /api/toplist/carried: de betygsatta viner en butik för, enligt en lista som lästes `at` (ISO-tid). */
+export interface Carried {
+  at: string
+  numbers: string[]
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TopRating, TopWine } from '../shared/ratings.ts'
-import { inFilter, sortWines, toCheck } from './toplist.ts'
+import { inFilter, isOld, sortWines, toCheck } from './toplist.ts'
 
 // Påhittade viner.
 const rating = (r: Partial<TopRating>): TopRating => ({ source: 'munskankarna', vintage: '2022', score: 16, note: null, url: 'https://www.munskankarna.se/x', rated_on: null, match: 'same', ...r })
@@ -22,10 +22,24 @@ describe('topplistan i butiken', () => {
     const both = wine('5', { ratings: [...old.ratings, ...listed.ratings] })
     expect(numbers(sortWines([old, both, good], 'rating'))).toEqual(['2', '5', '4'])
   })
-  it('frågar om fast sortiment först och aldrig om det som redan har svar', () => {
-    expect(numbers(toCheck(all, {}))).toEqual(['2', '3', '4', '1'])
-    const stock = { '2': { number: '2', stock: 0, shelf: null }, '3': { number: '3', stock: null, shelf: null } }
-    expect(numbers(toCheck(all, stock))).toEqual(['3', '4', '1'])
+  it('butikens lista styr: bara vinerna den för, högst betyg först, och aldrig det som redan har svar', () => {
+    const { main, extra } = toCheck(all, {}, ['3', '1', '777'])
+    expect(numbers(main)).toEqual(['1', '3'])
+    expect(numbers(extra)).toEqual(['2', '4'])
+    expect(numbers(toCheck(all, { '1': { number: '1', stock: 0, shelf: null }, '3': { number: '3', stock: null, shelf: null } }, ['3', '1']).main)).toEqual(['3'])
+  })
+  it('utanför listan kommer de senast provade först', () => {
+    const may = wine('6', { ratings: [rating({ rated_on: '2026-05-01', score: 18 })] })
+    const december = wine('7', { ratings: [rating({ rated_on: '2026-12-01', score: 15 })] })
+    expect(numbers(toCheck([may, listed, december], {}, []).extra)).toEqual(['7', '6', '3'])
+  })
+  it('utan lista: allt, fast sortiment först', () => {
+    expect(numbers(toCheck(all, {}, null).main)).toEqual(['2', '3', '4', '1'])
+    expect(toCheck(all, {}, null).extra).toEqual([])
+  })
+  it('listan är gammal efter en vecka', () => {
+    const now = Date.parse('2026-12-25T12:00:00Z')
+    expect([isOld('2026-12-19T12:00:00Z', now), isOld('2026-12-18T11:00:00Z', now)]).toEqual([false, true])
   })
   it('pris från och med, till men inte med; okänt pris bara utan prisfilter', () => {
     const keep = (price: 'all' | 'low' | 'mid') => numbers(all.filter((w) => inFilter(w, { category: null, price })))

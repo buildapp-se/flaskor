@@ -19,9 +19,10 @@ Specifikation: [ADR 0001](docs/adr/0001-sipdeck-hemma.md). Byggt och live 2026-1
 Patriks idé: stå i en butik och se vilka högt betygsatta viner som finns där. Byggt på grenen `feat/topplistan-i-butiken`, hur det fungerar står i CONTEXT §Flöden, val av källor i [docs/VINBETYG.md](docs/VINBETYG.md).
 
 - [x] `[P1]` Vyn, två Worker-vägar, migrering 0012 och `npm run ratings`. Kört lokalt med riktiga betyg och riktigt sortiment, i Chrome på 390 och 1 280 px. Saldot var påhittat i den körningen, eftersom `SB_API_KEY` saknas lokalt.
+- [x] `[P1]` Första trycket utgår från vad butiken för (databolagets listor): 40 av 40 frågor gäller viner i butikens lista, mot 13 till 23 förut. Siffrorna står i docs/VINBETYG.md. Genväg till vyn på appikonen.
 - [ ] `[P1]` Ta i drift, i den här ordningen: `npm run db:migrate:remote`, `npm run worker:deploy`, `npm run ratings` med tjänstenyckeln, sedan push till `main` för klienten.
 - [ ] `[P1]` Prova i en riktig butik att saldo och hylla stämmer, och att 40 frågor per tryck går bra hos Systembolaget (de stängde av nyckeln för en skur 2026-09-11).
-- [ ] `[P2]` **Patrik:** Munskänkarna skriver att deras material bara får användas inom föreningen, och listan syns för alla med konto. Bestäm om det är okej eller om vyn ska begränsas till ert hushåll innan appen delas.
+- [x] `[P2]` Munskänkarna skriver att deras material bara får användas inom föreningen. Patriks besked 2026-12-25: ingen annan använder appen, så vyn begränsas inte till hushållet. Ta upp frågan igen om appen delas.
 - [ ] `[P3]` Kör `npm run ratings` ungefär en gång i månaden. Inget schema, med flit.
 
 ## Byggt

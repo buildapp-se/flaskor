@@ -22,3 +22,17 @@ Vintoppen, som idén nämnde, är troligen en app med användarröster som inte 
 - Skalorna räknas inte om till varandra. Munskänkarna sorteras på poäng, plats på Vinbetygets lista kommer efter.
 - Sajterna blandar kort nummer (7602) och helt (760201), och Systembolaget återanvänder nummer. Skriptet löser det mot sortimentsdumpen och kräver att namnen delar minst ett ord; annars hoppas vinet över.
 - Första riktiga körningen, mot en lokal databas: 377 betyg från Munskänkarna (15 poäng och uppåt) och 147 från Vinbetyget, 8 utan säker träff hos vardera. 16 av Munskänkarnas gällde en annan årgång än den som säljs.
+
+## Vilka viner butiken för
+
+Källa: [CG573/databolaget](https://github.com/CG573/databolaget), grenen `data`, `stores/<butik>.json`. Läst 2026-12-25: 454 butiker, 6 till 39 kB per fil, med artikelnummer och tidpunkt. Projektet säger att varje butik förnyas ungefär varje vecka, men Umeå Rådhusesplanaden var två veckor gammal.
+
+Så många av de 40 vinerna i första trycket fanns i butikens lista, av 497 betygsatta:
+
+| Butik | Betygsatta viner i listan | Första trycket, fast sortiment först | Första trycket, med listan |
+|---|---|---|---|
+| Nynäshamn | 82 | 13 | 40 |
+| Luleå Storgatan | 90 | 15 | 40 |
+| Umeå Rådhusesplanaden | 173 | 23 | 40 |
+
+**Risk:** ett hobbyprojekt utan licens som läser Systembolagets interna API och kan sluta eller byta form när som helst. Därför läses en fil åt gången vid behov, inget sparas i databasen eller checkas in, innehållet kontrolleras som främmande indata, och vyn fungerar utan listan.

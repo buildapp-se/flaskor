@@ -4,6 +4,7 @@ import { IMPORT_WEIGHT_MAX, type Candidate, type Drink, type DrinkPatch, type La
 import { authenticate, type Identity } from './auth.ts'
 import { finishAssortment, getMirrored, getMirroredMany, isFresh, searchMirror, upsertAssortment } from './assortment.ts'
 import { cached } from './cache.ts'
+import { carriedRated } from './carried.ts'
 import { fetchCaviste, parseCavistePage, parseCavisteUrl } from './caviste.ts'
 import { deleteDrink, deleteTasting, exportHousehold, forgetOnce, getDrink, importDrinks, insertDrink, insertTasting, listAllDrinks, listDrinks, listTastings, sanitize, sanitizeTasting, updateDrink, updateDrinks } from './db.ts'
 import { deleteAccount, getAccount, householdOf, joinHousehold, renameHousehold } from './household.ts'
@@ -218,6 +219,7 @@ async function route(request: Request, env: GateEnv): Promise<unknown> {
 
   // Topplistan i butiken: listan ur D1, och saldot för några av vinerna i taget.
   if (method === 'GET' && path === '/api/toplist') return { wines: await listToplist(env.DB) }
+  if (method === 'GET' && path === '/api/toplist/carried') return carriedRated(env.DB, url.searchParams.get('store') ?? '')
   if (method === 'GET' && path === '/api/toplist/stock') {
     const numbers = stockNumbers(url.searchParams.get('numbers'))
     if (!env.SB_API_KEY) throw new FatalError('SB_API_KEY is not configured', 500)

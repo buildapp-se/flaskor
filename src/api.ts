@@ -2,7 +2,7 @@ import { FatalError, NotFoundError, TransientError, UnauthorizedError } from '..
 import { getIdToken, isAuthConfigured } from './auth.ts'
 import { currentSession } from './session.ts'
 import { storage } from './storage.ts'
-import type { TopStock, TopWine } from '../shared/ratings.ts'
+import type { Carried, TopStock, TopWine } from '../shared/ratings.ts'
 import type { Account, Candidate, Drink, DrinkInput, DrinkPatch, ExportData, ImportItem, Preview, ScanResult, SipdeckCode, SipdeckLink, Stock, Tasting, TastingInput } from '../shared/types.ts'
 
 const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8787'
@@ -109,6 +109,8 @@ export const api = {
   stock: (id: number, store: string) => call<Stock>('GET', `/api/stock?drink=${id}&store=${store}`),
   /** Högt betygsatta viner ur vår databas, utan saldo. */
   toplist: () => call<{ wines: TopWine[] }>('GET', '/api/toplist').then((r) => r.wines),
+  /** Vilka av topplistans viner butiken för. Kastar när butikens lista inte går att läsa. */
+  carried: (store: string) => call<Carried>('GET', `/api/toplist/carried?store=${store}`),
   /** Saldot i en butik för högst STOCK_BATCH av topplistans viner. */
   toplistStock: (store: string, numbers: string[]) => call<{ stock: TopStock[] }>('GET', `/api/toplist/stock?store=${store}&numbers=${numbers.join(',')}`).then((r) => r.stock),
 }

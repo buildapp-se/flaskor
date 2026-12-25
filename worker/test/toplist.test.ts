@@ -1,5 +1,6 @@
 import { SELF, env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { parseCarried } from '../src/carried.ts'
 import type { RatingRow, RatingsResult, TopStock, TopWine } from '../../shared/ratings.ts'
 
 // Påhittade viner och betyg. Produkt-id 21955733 är det enda testets Systembolag har i lager, i butik 2401.
@@ -71,5 +72,27 @@ describe('saldot', () => {
   })
   it('nekar fel butik, för många nummer och annat än siffror', async () => {
     for (const q of ['store=24&numbers=1', 'store=2401&numbers=', 'store=2401&numbers=1,2,3,4,5', 'store=2401&numbers=1;2']) expect((await stock(q)).status).toBe(400)
+  })
+})
+
+describe('butikens sortiment', () => {
+  const carried = (store: string, headers = AUTH as Record<string, string>) => api('GET', `/api/toplist/carried?store=${store}`, undefined, headers)
+  it('ger bara de betygsatta vinerna butiken för, och listans datum', async () => {
+    await post([row('1000101'), row('1000201')])
+    expect(await (await carried('2401')).json()).toEqual({ at: '2026-12-11T20:04:35.000Z', numbers: ['1000101'] })
+  })
+  it('felar rent när listan saknas, ligger nere eller gäller fel butik, och kräver konto', async () => {
+    expect((await carried('2499')).status).toBe(404)
+    expect((await carried('2402')).status).toBe(503)
+    expect((await carried('2403')).status).toBe(502)
+    expect((await carried('../x')).status).toBe(400)
+    expect((await carried('2401', {})).status).toBe(401)
+  })
+  it('godtar inget annat än en hel lista', () => {
+    const good = { id: '2401', fetchedAt: '2026-12-11T20:04:35+00:00', products: ['1'] }
+    const parse = (o: unknown) => () => parseCarried(typeof o === 'string' ? o : JSON.stringify(o), '2401', Date.parse('2026-12-25T00:00:00Z'))
+    expect(parse(good)()).toEqual({ at: '2026-12-11T20:04:35.000Z', numbers: ['1'] })
+    for (const bad of ['<html>', 'null', { ...good, id: '2402' }, { ...good, fetchedAt: 'igår' }, { ...good, fetchedAt: '2027-12-11' }, { ...good, products: [] }, { ...good, products: ['1', '<b>'] }, { ...good, products: [1] }, `"${'x'.repeat(300_001)}"`])
+      expect(parse(bad)).toThrow()
   })
 })

@@ -12,10 +12,15 @@ export function kr(amount: number): string {
   return `${whole < 0 ? '-' : ''}${grouped}${NBSP}${S.units.kr}`
 }
 
+/** "25 dec" i webbläsarens tid. */
+export function dayMonth(iso: string): string {
+  return new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }).replace('.', '')
+}
+
 /** "25 dec 14.05": när något kollades, i webbläsarens tid. */
 export function checkedAt(iso: string): string {
   const d = new Date(iso)
-  return `${d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })} ${d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}`
+  return `${dayMonth(iso)} ${d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}`
 }
 
 /** "12,5 %": decimalkomma, hårt mellanslag före procenttecknet. */
