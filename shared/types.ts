@@ -39,6 +39,9 @@ export interface Drink {
   price_current: number | null
   price_checked_at: string | null
   availability: Availability
+  /** Priset före den senaste sänkningen. null med `changed_at` satt: varan kom tillbaka i lager. Bara önskade rader, satt av uppdateringen. */
+  price_previous: number | null
+  changed_at: string | null
   count: number
   open_level: OpenLevel | null
   drink_from: number | null
@@ -68,7 +71,7 @@ export interface Drink {
 }
 
 /** Fälten klienten får skriva. Allt annat sätter servern, och de härledda fälten räknas fram vid läsning. */
-export type DrinkInput = Omit<Drink, 'id' | 'household_id' | 'created_at' | 'updated_at' | 'last_drunk_on' | 'last_rating' | 'tasting_count'>
+export type DrinkInput = Omit<Drink, 'id' | 'household_id' | 'created_at' | 'updated_at' | 'last_drunk_on' | 'last_rating' | 'tasting_count' | 'price_previous' | 'changed_at'>
 export type DrinkPatch = Partial<DrinkInput>
 
 /** Vad Workern svarar med när ett Systembolagsnummer hämtats: en rad utan id, redo att sparas. */
