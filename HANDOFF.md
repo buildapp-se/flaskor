@@ -1,10 +1,10 @@
 ---
 schemaVersion: 1
 status: active
-currentGoal: "Sipdeck-kopplingen (ADR 0001) är live i båda apparna sedan 2026-10-06, ägar-QA återstår."
-nextAction: "Patriks ja till migrering 0011, sedan ut med grenen feat/prisbevakning (posten 2026-12-23, omgång 2). Ägar-QA med riktiga inloggningar, sju punkter under rubriken 2026-10-06. Workern deployad 2026-11-03 med nattjobbets stämpling vid serverfel (`bef05ba`, version a4d5f029, `/health` 200); att nattjobbet inte fastnar syns först efter nästa körning."
+currentGoal: "Topplistan i butiken är i drift sedan 2026-12-25 (migrering 0012 och workern ute). Ägar-QA av den och av Sipdeck-kopplingen återstår."
+nextAction: "Patrik provar saldo och hylla i en riktig butik och gör ägar-QA av Sipdeck-kopplingen (sju punkter under 2026-10-06). Prisbevakningen på feat/prisbevakning väntar på ja till migrering 0011."
 blockers: []
-reviewedAt: 2026-12-23
+reviewedAt: 2026-12-26
 ---
 **2026-12-23, round 6, fault injection (worktree `C:/dev/_wt/flaskor-1223y`, gren `kvot6/2026-12-23`).** Vad som händer med det någon skrivit in när svaret, nätet, fliken eller inloggningen försvinner halvvägs, belägg och tabell i BACKLOG §Kvotbatch 2026-12-23, omgång 6, modellen i CONTEXT §Arkitektur (Avbrott och dubbla enheter). Viktigast: ett nätfel vid tokenförnyelsen loggar inte längre ut, ett svar som kom bort ger ingen dubblett, och två enheter räknar ned samma flaska rätt. `npm run check` grönt (347 + 128 tester, torrdeploy). Workern deployad kl. 12:52 före klienten (version `c373b47f`, förra `2f95dd33`, återställs med `npx wrangler rollback`): `/health` 200, sök 200, `/api/drinks` utan och med falsk token 401. Ingen migrering. Klienten läggs ut av Pages vid push till `main`. **Val tagna åt Patrik:** skapas samma sak igen med samma nyckel gäller det senaste försökets uppgifter; Ångra står kvar i tio nya minuter efter ett fel. **Inte provat:** en riktig inloggning, och nattjobbets städning av nycklar i molnet. Diffen är granskad av samma session.
 
