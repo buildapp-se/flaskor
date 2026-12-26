@@ -499,3 +499,7 @@ Cross-project audit run from elwyn-dash (session 5 in the daily note). Results w
 
 - Mönstret "Patrik kör `! npm run db:migrate:remote`" i avsnittet 2026-09-13 ovan gäller inte längre. Agenten kör själv `npm run db:migrate:remote` och sedan `npx wrangler deploy` för Workern; webbappen läggs ut av `deploy.yml` (GitHub Pages) vid push till `main`. Stoppar auto-läget migreringen är ändringen inte klar: skriv det överst i svaret.
 - Beroendeuppdateringen 2026-10-17 ("lokalt committad, inte pushad") ligger på `main` sedan länge (typescript 7, vite-plugin-pwa 2). Workern är utlagd 2026-12-03 kl. 11.14 och inget i `worker/` har ändrats sedan.
+
+## 2026-12-26: prisbevakningen publicerad (EdgeDeck-batch)
+
+`feat/prisbevakning` i `main` (935bb44), migrering 0011 körd före Workern (version `0a00c103`), sidan byggd av Actions. 503 test. Rutan visas först när nattens uppdatering hittar en ändring, så den är inte sedd med riktiga data.
