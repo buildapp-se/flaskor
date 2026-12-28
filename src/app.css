@@ -1900,6 +1900,11 @@ p {
   .fl-import {
     max-width: none;
   }
+  /* Utan verktygsradens 4 px innanför: -20 px gick 4 px utanför skärmen och sidan gick att rulla i sidled. */
+  .fl-import__review > .fl-chips--scroll {
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
   .fl-undo {
     bottom: 96px;
     width: calc(100% - 32px);
