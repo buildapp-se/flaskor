@@ -283,6 +283,13 @@ export const S = {
   badAlcohol: 'Skriv en halt från 0 till 100.',
   badUrl: 'Klistra in hela länken, den börjar med https://.',
   badWindow: 'Drick till kan inte vara före Drick från.',
+  /** Påbörjade formulär som överlevt en omladdning (src/draft.ts). */
+  draft: {
+    edit: (when: string) => `Du har osparade ändringar från ${when}.`,
+    add: (name: string, when: string) => `Påbörjad flaska: ${name}, ${when}.`,
+    resume: 'Fortsätt',
+    discard: 'Släng',
+  },
   detail: {
     serving: 'Servering',
     decant: 'Karaffering',

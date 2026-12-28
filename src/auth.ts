@@ -156,7 +156,7 @@ export async function signOutUser(): Promise<void> {
 
 function forgetCellar(): void {
   endSession()
-  for (const key of ['flaskor.drinks', 'flaskor.uid', 'flaskor.importDraft']) storage()?.removeItem(key)
+  for (const key of ['flaskor.drinks', 'flaskor.uid', 'flaskor.importDraft', 'flaskor.formDrafts']) storage()?.removeItem(key)
 }
 
 /**

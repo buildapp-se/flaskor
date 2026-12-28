@@ -7,6 +7,7 @@ import { dateShort } from '../format.ts'
 import { linkUrl } from '../sipdeck.ts'
 import { authErrorMessage, deleteFirebaseUser, isAuthConfigured, signOutUser } from '../auth.ts'
 import { download, exportName, parseExport, toCsv, toJson } from '../export.ts'
+import { dropAllDrafts } from '../draft.ts'
 import { clearLocal, ImportAbortedError, importItems, ImportTooLargeError, localCount, localExport, uploadLocal } from '../local.ts'
 import { currentSession, SessionEndedError } from '../session.ts'
 import { useStore } from '../store.tsx'
@@ -344,6 +345,7 @@ function GuestAccount() {
               onClick={() => {
                 if (!armed) return setArmed(true)
                 clearLocal()
+                dropAllDrafts()
                 setArmed(false)
                 void reload()
               }}

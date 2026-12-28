@@ -1,14 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LONG_TEXT_MAX, TEXT_MAX, URL_MAX } from '../../shared/sanitize.ts'
 import type { Drink, DrinkPatch } from '../../shared/types.ts'
 import { windowState } from '../../shared/window.ts'
+import { DraftOffer } from '../components/DraftOffer.tsx'
 import { Locked } from '../components/Locked.tsx'
 import { Pill } from '../components/Pill.tsx'
 import { Stock } from '../components/Stock.tsx'
 import { Tastings } from '../components/Tastings.tsx'
-import { articleNo, availabilityText, dateShort, decimalText, isDecimal, isYear, kr, parseDecimal, pct, temp } from '../format.ts'
+import { dropDraft, editKey, findDraft, saveDraft } from '../draft.ts'
+import { articleNo, availabilityText, checkedAt, dateShort, decimalText, isDecimal, isYear, kr, parseDecimal, pct, temp } from '../format.ts'
 import { navigate, PATHS } from '../hash.ts'
 import { IconExternal, IconMinus, IconPlus } from '../icons.tsx'
+import { blankDrink } from '../local.ts'
 import { drinksLink } from '../sipdeck.ts'
 import { useStore } from '../store.tsx'
 import { S } from '../strings.ts'
@@ -26,6 +29,8 @@ export function Detail({ id }: { id: number }) {
   const [refreshing, setRefreshing] = useState(false)
   // Ta bort i två tryck i stället för en dialogruta: första trycket byter text, andra tar bort.
   const [armed, setArmed] = useState(false)
+  /** Ett slängt utkast ligger inte i något tillstånd, så vyn ritas om härifrån. */
+  const [, redraw] = useState(0)
   if (drinks === null) return <div className="fl-muted">{S.loading}</div>
   const drink = drinks.find((d) => d.id === id)
   if (!drink)
@@ -35,6 +40,10 @@ export function Detail({ id }: { id: number }) {
       </div>
     )
 
+  const draftKey = editKey(guest, drink.id)
+  const draft = editing ? null : findDraft(draftKey)
+  // Hann ändringen sparas innan sidan laddades om finns inget kvar att erbjuda.
+  const unsaved = draft !== null && Object.keys(changes({ ...formValues(drink), ...draft.values }, drink)).length > 0
   const spirit = drink.kind === 'spirit'
   const wine = drink.kind === 'wine'
   const state = wine ? windowState(drink.drink_from, drink.drink_to) : null
@@ -71,12 +80,23 @@ export function Detail({ id }: { id: number }) {
             </>
           )}
         </span>
-        {!editing && (
+        {!editing && !unsaved && (
           <button className="fl-textbtn" onClick={() => setEditing(drink)}>
             {S.detail.edit}
           </button>
         )}
       </div>
+
+      {unsaved && (
+        <DraftOffer
+          text={S.draft.edit(checkedAt(draft.at))}
+          onResume={() => setEditing(drink)}
+          onDiscard={() => {
+            dropDraft(draftKey)
+            redraw((n) => n + 1)
+          }}
+        />
+      )}
 
       <div className="fl-detail__photo">
         <Bottle url={drink.image_url} size="xl" />
@@ -88,16 +108,21 @@ export function Detail({ id }: { id: number }) {
           <h1 className="fl-detail__title">{title}</h1>
           <EditForm
             drink={editing}
+            draftKey={draftKey}
             busy={saving}
             onCancel={() => setEditing(null)}
             onSave={async (all) => {
               const p: DrinkPatch = Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== editing[k as keyof Drink]))
-              if (Object.keys(p).length === 0) return setEditing(null)
+              if (Object.keys(p).length === 0) {
+                dropDraft(draftKey)
+                return setEditing(null)
+              }
               // Formuläret står kvar tills servern svarat: utan nät försvann annars det man skrivit.
               setSaving(true)
               const saved = await patch(drink.id, p)
               setSaving(false)
               if (!saved) return
+              dropDraft(draftKey)
               setEditing(null)
               // Rättad Vivino-länk: hämta betyget från den nya vinsidan direkt, annars står det gamla kvar till natten.
               if (!guest && p.vivino_url !== undefined) await refresh(drink.id)
@@ -224,7 +249,7 @@ export function Detail({ id }: { id: number }) {
               setArmed(true)
               return
             }
-            await remove(drink.id)
+            if ((await remove(drink.id)).length > 0) dropDraft(draftKey)
             navigate(parent.path)
           }}
           onBlur={() => setArmed(false)}
@@ -300,9 +325,9 @@ const RATING_ONLY: ReadonlyArray<Field> = ['rating', 'rating_url']
 /** Samma tak som servern (shared/sanitize.ts): ett längre namn sparades av gästen men nekades kontot med 400. */
 const URLS: ReadonlyArray<Field> = ['rating_url', 'vivino_url', 'image_url']
 
-/** Formuläret med alla fält. Används av Ändra i detaljvyn och av "Skriv in själv" i Lägg till (då med egna knapptexter). */
-export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save, busy = false }: { drink: Drink; onCancel: () => void; onSave: (p: DrinkPatch) => void; saveLabel?: string; busy?: boolean }) {
-  const initial: Record<Field, string> = {
+/** Radens fält som texten i formuläret. */
+function formValues(drink: Drink): Record<Field, string> {
+  return {
     name: drink.name,
     producer: drink.producer ?? '',
     vintage: drink.vintage?.toString() ?? '',
@@ -325,7 +350,30 @@ export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save, b
     vivino_url: drink.vivino_url ?? '',
     image_url: drink.image_url ?? '',
   }
-  const [values, setValues] = useState(initial)
+}
+
+/** Fälten som skiljer sig från raden, eller från en tom rad för en ny flaska (också det skanningen fyllt i är värt att spara). */
+function changes(values: Record<Field, string>, drink: Drink): Record<string, string> {
+  const from = formValues(drink.id === 0 ? blankDrink(drink.kind) : drink)
+  return Object.fromEntries(Object.entries(values).filter(([f, v]) => v !== from[f as Field]))
+}
+
+/**
+ * Formuläret med alla fält. Används av Ändra i detaljvyn och av "Skriv in själv" i Lägg till (då med egna knapptexter).
+ * Det som skrivs sparas som utkast under `draftKey` och fylls i igen nästa gång; den som sparar flaskan tar bort utkastet.
+ */
+export function EditForm({ drink, draftKey, onCancel, onSave, saveLabel = S.detail.save, busy = false }: { drink: Drink; draftKey: string; onCancel: () => void; onSave: (p: DrinkPatch) => void; saveLabel?: string; busy?: boolean }) {
+  const [values, setValues] = useState<Record<Field, string>>(() => ({ ...formValues(drink), ...findDraft(draftKey)?.values }))
+  // En ny flaska som skanningen fyllt i är ett utkast direkt, inte först när man skrivit något.
+  useEffect(() => {
+    if (drink.id === 0) saveDraft(draftKey, drink.kind, changes(values, drink))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  function edit(f: Field, text: string) {
+    const next = { ...values, [f]: text }
+    setValues(next)
+    saveDraft(draftKey, drink.kind, changes(next, drink))
+  }
   const fields = (Object.keys(S.detail.fields) as Field[]).filter((f) => (drink.kind === 'wine' || !WINE_ONLY.includes(f)) && (drink.kind !== 'wine' || !RATING_ONLY.includes(f)))
 
   /** Felet i ett siffer- eller länkfält, eller null. Ett tal är inte nog: "2019,5" blev årgången 2019.5 och betyget 9 "★ 9" (2026-12-09). */
@@ -377,19 +425,22 @@ export function EditForm({ drink, onCancel, onSave, saveLabel = S.detail.save, b
           <label key={f} className={TEXTAREAS.includes(f) ? 'fl-field fl-edit__wide' : 'fl-field'}>
             <span className="fl-label">{S.detail.fields[f]}</span>
             {TEXTAREAS.includes(f) ? (
-              <textarea className="fl-input fl-edit__area" rows={3} maxLength={LONG_TEXT_MAX} value={values[f]} onChange={(e) => setValues({ ...values, [f]: e.target.value })} />
+              <textarea className="fl-input fl-edit__area" rows={3} maxLength={LONG_TEXT_MAX} value={values[f]} onChange={(e) => edit(f, e.target.value)} />
             ) : (
               <input className="fl-input" name={f} required={f === 'name'} maxLength={URLS.includes(f) ? URL_MAX : TEXT_MAX} inputMode={NUMBERS.includes(f) ? 'decimal' : undefined} value={values[f]} onChange={(e) => {
                   // Alla fält, inte bara det här: Drick till bär felet när det är Drick från som rättas.
                   e.target.form?.querySelectorAll('input').forEach((i) => i.setCustomValidity(''))
-                  setValues({ ...values, [f]: e.target.value })
+                  edit(f, e.target.value)
                 }} />
             )}
           </label>
         ))}
       </div>
       <div className="fl-sheet__actions">
-        <button type="button" className="fl-btn fl-btn--secondary" onClick={onCancel}>
+        <button type="button" className="fl-btn fl-btn--secondary" onClick={() => {
+            dropDraft(draftKey)
+            onCancel()
+          }}>
           {S.detail.cancel}
         </button>
         <button type="submit" className="fl-btn fl-btn--primary" disabled={busy}>

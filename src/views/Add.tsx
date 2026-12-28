@@ -3,11 +3,13 @@ import { FatalError, NotFoundError } from '../../shared/errors.ts'
 import type { Candidate, Drink, DrinkPatch, Kind, LabelGuess, Preview, ScanResult } from '../../shared/types.ts'
 import { windowState } from '../../shared/window.ts'
 import { api } from '../api.ts'
+import { DraftOffer } from '../components/DraftOffer.tsx'
 import { Locked } from '../components/Locked.tsx'
 import { Pill } from '../components/Pill.tsx'
 import { Rating } from '../components/Rating.tsx'
+import { dropDraft, findDraft, newDrafts, newKey, saveDraft } from '../draft.ts'
 import { findDuplicate } from '../duplicate.ts'
-import { dateShort, isYear, kr, pct, volume } from '../format.ts'
+import { checkedAt, dateShort, isYear, kr, pct, volume } from '../format.ts'
 import { detailPath, navigate, PATHS } from '../hash.ts'
 import { blankDrink } from '../local.ts'
 import { findBarcode, looksLikeEan, shrink } from '../scan.ts'
@@ -63,6 +65,9 @@ export function Add({ q: asked = '' }: { q?: string }) {
   const [error, setError] = useState<string | null>(null)
   /** "Skriv in själv": raden formuläret utgår från, tom eller förifylld från en skanning. */
   const [manual, setManual] = useState<Drink | null>(null)
+  /** Utkastet bakom formuläret och bakom förhandsvisningen som kom ur det, tills flaskan sparats. */
+  const [draftKey, setDraftKey] = useState<string | null>(null)
+  const [, redraw] = useState(0)
   const [scan, setScan] = useState<ScanResult | null>(null)
   /** Träffar på ett fritextnamn hos Systembolaget (BACKLOG P3, 2026-09-09). */
   const [found, setFound] = useState<Candidate[] | null>(null)
@@ -74,7 +79,20 @@ export function Add({ q: asked = '' }: { q?: string }) {
   /** Nyckeln för flaskan i förhandsvisningen: samma vid ett nytt försök, ny för en annan flaska. */
   const once = useRef({ bottle: '', key: '' })
 
+  function openManual(drink: Drink, key = newKey()) {
+    setDraftKey(key)
+    setManual(drink)
+  }
+
+  /** Drickfönstret i förhandsvisningen. Kom den ur Skriv in själv hör ändringen till samma utkast. */
+  function editWindow(field: 'drink_from' | 'drink_to', text: string) {
+    if (!preview) return
+    setPreview({ ...preview, [field]: text === '' ? null : Number(text) })
+    if (draftKey) saveDraft(draftKey, preview.kind, { ...findDraft(draftKey)?.values, [field]: text })
+  }
+
   function reset() {
+    setDraftKey(null)
     setError(null)
     setPreview(null)
     setManual(null)
@@ -145,7 +163,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
         setFetchedAt(new Date().toISOString())
         setEditingWindow(false)
       } else {
-        setManual(fromGuess(result.guess))
+        openManual(fromGuess(result.guess))
         setError(S.scan.noHit)
       }
     } catch (err) {
@@ -213,6 +231,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
       // Direkt till källaren: en flaska, inköpspris = dagens pris om det finns. Ändras sedan i detaljvyn.
       // Caviste-lådan säger hur många flaskor av vinet den innehåller; övriga vägar ger 0 och blir en flaska.
       const row = await add(owned ? { ...preview, owned: true, count: preview.count > 0 ? preview.count : 1, price_paid: preview.price_paid ?? preview.price_current } : { ...preview, count: 0 }, once.current.key)
+      if (draftKey) dropDraft(draftKey)
       navigate(owned ? detailPath(row.id) : PATHS.wishlist)
     } catch {
       setError(S.error.generic)
@@ -225,8 +244,10 @@ export function Add({ q: asked = '' }: { q?: string }) {
     if (!preview) return
     setBusy('save')
     // Gick det inte att spara står felet överst och förhandsvisningen kvar.
-    if (await patch(dup.id, { count: dup.count + (preview.count > 0 ? preview.count : 1) })) navigate(detailPath(dup.id))
-    else setBusy(null)
+    if (await patch(dup.id, { count: dup.count + (preview.count > 0 ? preview.count : 1) })) {
+      if (draftKey) dropDraft(draftKey)
+      navigate(detailPath(dup.id))
+    } else setBusy(null)
   }
 
   const dupKey = preview ? [preview.source_id, preview.name, preview.vintage].join('|') : null
@@ -269,7 +290,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
             <div className="fl-add__manual">
               <span className="fl-small fl-muted">{S.add.manual}:</span>
               {(['wine', 'spirit', 'beer'] as const).map((k) => (
-                <button key={k} type="button" className="fl-chip" onClick={() => setManual(blank(k))}>
+                <button key={k} type="button" className="fl-chip" onClick={() => openManual(blank(k))}>
                   {S.add.manualKind[k]}
                 </button>
               ))}
@@ -277,6 +298,19 @@ export function Add({ q: asked = '' }: { q?: string }) {
           </>
         )}
       </form>
+
+      {idle &&
+        newDrafts().map(([key, d]) => (
+          <DraftOffer
+            key={key}
+            text={S.draft.add(d.values['name']?.trim() || S.add.manualKind[d.kind], checkedAt(d.at))}
+            onResume={() => openManual(blank(d.kind), key)}
+            onDiscard={() => {
+              dropDraft(key)
+              redraw((n) => n + 1)
+            }}
+          />
+        ))}
 
       {locked && <Locked reason="scan" onClose={() => setLocked(false)} />}
 
@@ -289,7 +323,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
             type="button"
             className="fl-textbtn"
             onClick={() => {
-              setManual(fromGuess(scan.guess))
+              openManual(fromGuess(scan.guess))
               setScan(null)
             }}
           >
@@ -335,12 +369,12 @@ export function Add({ q: asked = '' }: { q?: string }) {
         </div>
       )}
 
-      {manual !== null && (
+      {manual !== null && draftKey !== null && (
         <div className="fl-card fl-add__card">
           <div className="fl-label">
             {S.add.manualTitle} · {S.add.manualKind[manual.kind]}
           </div>
-          <EditForm drink={manual} onCancel={() => setManual(null)} onSave={(p) => manualDone(manual.kind, p)} saveLabel={S.add.manualNext} />
+          <EditForm drink={manual} draftKey={draftKey} onCancel={() => setManual(null)} onSave={(p) => manualDone(manual.kind, p)} saveLabel={S.add.manualNext} />
         </div>
       )}
 
@@ -374,11 +408,11 @@ export function Add({ q: asked = '' }: { q?: string }) {
                     <div className="fl-years">
                       <label>
                         <span className="fl-label">{S.add.from}</span>
-                        <input className="fl-input" type="number" inputMode="numeric" value={preview.drink_from ?? ''} onChange={(e) => setPreview({ ...preview, drink_from: e.target.value === '' ? null : Number(e.target.value) })} />
+                        <input className="fl-input" type="number" inputMode="numeric" value={preview.drink_from ?? ''} onChange={(e) => editWindow('drink_from', e.target.value)} />
                       </label>
                       <label>
                         <span className="fl-label">{S.add.to}</span>
-                        <input className="fl-input" type="number" inputMode="numeric" value={preview.drink_to ?? ''} onChange={(e) => setPreview({ ...preview, drink_to: e.target.value === '' ? null : Number(e.target.value) })} />
+                        <input className="fl-input" type="number" inputMode="numeric" value={preview.drink_to ?? ''} onChange={(e) => editWindow('drink_to', e.target.value)} />
                       </label>
                     </div>
                   ) : (

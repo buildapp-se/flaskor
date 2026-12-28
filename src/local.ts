@@ -1,6 +1,7 @@
 import { FatalError, NotFoundError } from '../shared/errors.ts'
 import { IMPORT_ROW_TASTINGS_MAX, IMPORT_WEIGHT_MAX, importWeight, type Drink, type DrinkInput, type DrinkPatch, type ExportData, type ImportItem, type Kind, type Tasting, type TastingInput } from '../shared/types.ts'
 import { api } from './api.ts'
+import { dropGuestEdits } from './draft.ts'
 import { patient } from './patient.ts'
 import { currentSession, SessionEndedError } from './session.ts'
 
@@ -125,6 +126,7 @@ export function localSaves(): number {
 
 export function clearLocal(): void {
   localStorage.removeItem(KEY)
+  dropGuestEdits()
 }
 
 export function localExport(): ExportData {

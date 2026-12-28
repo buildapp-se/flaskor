@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, clearGate, findGate } from './api.ts'
 import { isAuthConfigured, signOutUser, subscribeToAuth, type AuthUser } from './auth.ts'
+import { dropAllDrafts } from './draft.ts'
 import { kr } from './format.ts'
 import { localCount, uploadLocal } from './local.ts'
 import { valueOf } from './sort.ts'
@@ -84,8 +85,11 @@ function SignedIn() {
       try {
         const last = localStorage.getItem(UID_KEY)
         if (last !== uid) localStorage.removeItem(CACHE_KEY)
-        // Importutkastet också, men inte en gästs: det följer med in i kontot.
-        if (last !== null && last !== uid) localStorage.removeItem('flaskor.importDraft')
+        // Utkasten också, men inte en gästs: de följer med in i kontot.
+        if (last !== null && last !== uid) {
+          localStorage.removeItem('flaskor.importDraft')
+          dropAllDrafts()
+        }
         localStorage.setItem(UID_KEY, uid)
       } catch {
         /* cachen är en bekvämlighet */
