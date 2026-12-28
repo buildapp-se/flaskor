@@ -2,7 +2,7 @@
 schemaVersion: 1
 status: active
 currentGoal: "Topplistan i butiken är i drift sedan 2026-12-25 (migrering 0012 och workern ute). Ägar-QA av den och av Sipdeck-kopplingen återstår."
-nextAction: "Patrik provar saldo och hylla i en riktig butik och gör ägar-QA av Sipdeck-kopplingen (sju punkter under 2026-10-06). Prisbevakningen är live sedan 2026-12-26 (migrering 0011 körd)."
+nextAction: "Inget väntar på Patrik, som hör av sig vid fel (2026-12-28). Ta de öppna punkterna i BACKLOG."
 blockers: []
 reviewedAt: 2026-12-28
 ---

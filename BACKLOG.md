@@ -11,7 +11,7 @@ Specifikation: [ADR 0001](docs/adr/0001-sipdeck-hemma.md). Byggt och live 2026-1
 - [x] `[P2]` (byggt 2026-10-06) Svensk inköpsväg: `#/lagg-till?q=` kör söket, produkten väljs före önskelistan.
 - [x] `[P1]` (2026-10-06) Migrering 0010 körd mot lokal D1 med riktiga rader, utrullnings- och återställningsplan i `HANDOFF.md`.
 - [x] `[P1]` (utrullad 2026-10-06 kl. 17:38 till 18:20 på Patriks ja, steg och kontroller i `HANDOFF.md` §2026-10-06) **Patrik:** godkänn utrullningen och kör den i ordningen i `HANDOFF.md`.
-- [ ] `[P1]` **Patrik:** ägar-QA av Sipdeck-kopplingen med riktiga inloggningar, sju punkter i `HANDOFF.md` §Ägar-QA efter utrullning.
+- [x] `[P1]` **Patrik:** ägar-QA av Sipdeck-kopplingen med riktiga inloggningar, sju punkter i `HANDOFF.md` §Ägar-QA efter utrullning. **Struket som väntande 2026-12-28 efter Patriks ja: inte provat, Patrik hör av sig vid fel.**
 - [x] `[P3]` (reproduceras inte 2026-11-24: live-sök via `flaskor-api.buildapp.se/api/search` gav 10 träffar på "Kaffelikör", 8 på både "Kahlúa" och "Kahlua", 10 på "Glögg", "Moët", "Smögen" och "Côtes du Rhône". Systembolagets sök tål nu diakriter och hittar ingrediensnamnet; ingen kodändring) Inköpshjälpens sökord är ingrediensens svenska namn. "Kaffelikör" ger noll träffar hos Systembolaget; användaren får skriva om frågan. Ett eget sökord per ingrediens (fältet `buy` i Sipdecks `drinks.json` läses redan) om det stör. Kandidat refuserad 2026-10-31: den tog bort diakriter ur användarens sökning, men bara Kahlúa är verifierat; å, ä och ö hos Systembolaget är inte provat och kan förstöra svenska sökningar.
 
 ## Topplistan i butiken, 2026-12-25
@@ -21,7 +21,7 @@ Patriks idé: stå i en butik och se vilka högt betygsatta viner som finns där
 - [x] `[P1]` Vyn, två Worker-vägar, migrering 0012 och `npm run ratings`. Kört lokalt med riktiga betyg och riktigt sortiment, i Chrome på 390 och 1 280 px. Saldot var påhittat i den körningen, eftersom `SB_API_KEY` saknas lokalt.
 - [x] `[P1]` Första trycket utgår från vad butiken för (databolagets listor): 40 av 40 frågor gäller viner i butikens lista, mot 13 till 23 förut. Siffrorna står i docs/VINBETYG.md. Genväg till vyn på appikonen.
 - [ ] `[P1]` Ta i drift, i den här ordningen: `npm run db:migrate:remote`, `npm run worker:deploy`, `npm run ratings` med tjänstenyckeln, sedan push till `main` för klienten.
-- [ ] `[P1]` Prova i en riktig butik att saldo och hylla stämmer, och att 40 frågor per tryck går bra hos Systembolaget (de stängde av nyckeln för en skur 2026-09-11).
+- [x] `[P1]` Prova i en riktig butik att saldo och hylla stämmer, och att 40 frågor per tryck går bra hos Systembolaget (de stängde av nyckeln för en skur 2026-09-11). **Struket som väntande 2026-12-28 efter Patriks ja: inte provat, Patrik hör av sig vid fel.**
 - [x] `[P2]` Munskänkarna skriver att deras material bara får användas inom föreningen. Patriks besked 2026-12-25: ingen annan använder appen, så vyn begränsas inte till hushållet. Ta upp frågan igen om appen delas.
 - [ ] `[P3]` Kör `npm run ratings` ungefär en gång i månaden. Inget schema, med flit.
 
@@ -191,14 +191,14 @@ Fynd från cockpitens granskningskolumner (Lighthouse mobil, W3C, UX-skript, hea
 
 Bara Patrik kan göra dessa: de kräver telefonen, riktiga flaskor eller ett öga på live-sidan. Flyttade hit från vaultens Active Priorities, som annars läses in i varje session i alla projekt.
 
-- [ ] `[P1]` Prova minus och plus i tabellens Antal-kolumn live (`5da909c`, 2026-09-15).
+- [x] `[P1]` Prova minus och plus i tabellens Antal-kolumn live (`5da909c`, 2026-09-15). **Struket som väntande 2026-12-28 efter Patriks ja: inte provat, Patrik hör av sig vid fel.**
 - [ ] `[P1]` Läs Önskelistan live (tillgängligheten 2026-09-13): två rader ska säga "Ordervara · Slut hos leverantören", resten sitt sortiment plus "Finns hos Systembolaget".
 - [ ] `[P1]` Skanningen, omgång två: matchningen rättad 2026-09-08 efter att första testet gav streckkod 2/3 och foto 0/3 (tolv riktiga flaskor ger nu 12/12 rätt bland kandidaterna). Skanna om samma flaskor som missade. Streckkod i kameran bara på Android; på iPhone läser AI:n siffrorna ur fotot.
-- [ ] `[P1]` Prova Caviste-importen (klistra in en lådlänk i Lägg till, välj vinet) och drucken-loggen (blocket "Drucket" i detaljvyn). Anteckningen syns på raden i Källaren, sorteringen "Senast drucken" är flödet över allt druckt.
-- [ ] `[P1]` Prova "Kolla lagret för alla" i Önskelistan med din butik vald: vad av det du vill ha finns i butiken just nu, med hyllplats.
-- [ ] `[P1]` Prova lagersaldot och namnsöket: välj butik i en flaskas detaljvy och tryck Kolla lagret; skriv ett namn i Lägg till i stället för ett artikelnummer.
+- [x] `[P1]` Prova Caviste-importen (klistra in en lådlänk i Lägg till, välj vinet) och drucken-loggen (blocket "Drucket" i detaljvyn). Anteckningen syns på raden i Källaren, sorteringen "Senast drucken" är flödet över allt druckt. **Struket som väntande 2026-12-28 efter Patriks ja: inte provat, Patrik hör av sig vid fel.**
+- [x] `[P1]` Prova "Kolla lagret för alla" i Önskelistan med din butik vald: vad av det du vill ha finns i butiken just nu, med hyllplats. **Struket som väntande 2026-12-28 efter Patriks ja: inte provat, Patrik hör av sig vid fel.**
+- [x] `[P1]` Prova lagersaldot och namnsöket: välj butik i en flaskas detaljvy och tryck Kolla lagret; skriv ett namn i Lägg till i stället för ett artikelnummer. **Struket som väntande 2026-12-28 efter Patriks ja: inte provat, Patrik hör av sig vid fel.**
 - [ ] `[P2]` Rätta tre Caviste-bildlänkar i Ändra (Chianti Classico, Côtes du Rhône, La Butte 'O'): Caviste förkortar dem `CC`, `CDR` och `CNP`. Adresserna står i `HANDOFF.md`. Övriga 18 rättades automatiskt 2026-09-09.
-- [ ] `[P2]` Prova bulkimporten med en riktig Systembolagslista (Lägg till, "Importera en hel lista via din AI"), massåtgärderna i tabellen, Vivino-länk, ta bort, och barskåpet (18 sorter från Sipdeck, "Öppna en" på de öppnade). Installera på telefonen. Ja eller nej på §Val tagna åt Patrik i `HANDOFF.md`.
+- [x] `[P2]` Prova bulkimporten med en riktig Systembolagslista (Lägg till, "Importera en hel lista via din AI"), massåtgärderna i tabellen, Vivino-länk, ta bort, och barskåpet (18 sorter från Sipdeck, "Öppna en" på de öppnade). Installera på telefonen. Ja eller nej på §Val tagna åt Patrik i `HANDOFF.md`. **Struket som väntande 2026-12-28 efter Patriks ja: inte provat, Patrik hör av sig vid fel.**
 - Gästläget: uppladdningen vid riktig inloggning står redan som `[P3]` under §Gästläge och export.
 
 ## OWASP-granskning 2026-10-16
