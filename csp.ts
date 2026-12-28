@@ -12,7 +12,8 @@ export function csp(html: string, apiUrl: string): string {
   return Object.entries({
     'default-src': ["'none'"],
     // apis.google.com: Googles inloggningsfönster (firebase-auth.js laddar api.js därifrån när man trycker på knappen).
-    'script-src': ["'self'", ...inline, 'https://www.gstatic.com/firebasejs/', 'https://apis.google.com'],
+    // cloudflareinsights: besöksstatistiken som Cloudflare själv lägger in i sidan på buildapp.se. Den finns inte i bygget, bara live.
+    'script-src': ["'self'", ...inline, 'https://www.gstatic.com/firebasejs/', 'https://apis.google.com', 'https://static.cloudflareinsights.com/beacon.min.js/'],
     'style-src': ["'self'"],
     // WebKit ritar varje <select> med style="text-overflow:inherit" och rapporterar det annars som ett brott. Hashen släpper in just den texten.
     'style-src-attr': ["'unsafe-hashes'", "'sha256-3oFxofzq3N//6J8H86e9ul4WT2OkJrtonB66gn/TLJw='"],
@@ -20,7 +21,7 @@ export function csp(html: string, apiUrl: string): string {
     // Vilken https-adress som helst: Bildlänk i Ändra är fri, och Systembolaget, Caviste och Vivino har egna bildservrar.
     'img-src': ["'self'", 'https:'],
     // apis.google.com och cleardot.gif: inloggningsfönstrets eget skript mäter ibland sin anslutning dit (slumpvis urval).
-    'connect-src': [new URL(apiUrl).origin, 'https://apis.google.com', 'https://www.google.com/images/cleardot.gif', 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'],
+    'connect-src': [new URL(apiUrl).origin, 'https://buildapp.se/cdn-cgi/rum', 'https://apis.google.com', 'https://www.google.com/images/cleardot.gif', 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'],
     'frame-src': [`https://${FIREBASE.authDomain}`],
     'worker-src': ["'self'"],
     'manifest-src': ["'self'"],

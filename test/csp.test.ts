@@ -16,10 +16,11 @@ describe('CSP i den byggda sidan', () => {
     expect(policy).not.toMatch(/unsafe-inline|unsafe-eval|data:|\*/)
   })
 
-  it('släpper in SDK:n som src/auth.ts laddar och API:t, inget annat', () => {
+  it('släpper in SDK:n som src/auth.ts laddar och API:t och besöksstatistiken, inget annat', () => {
     const sdk = readFileSync('src/auth.ts', 'utf8').match(/const SDK = '([^']+)'/)![1]!
     expect(sources('script-src').some((s) => sdk.startsWith(s))).toBe(true)
-    expect(sources('connect-src')).toEqual(['https://flaskor-api.buildapp.se', 'https://apis.google.com', 'https://www.google.com/images/cleardot.gif', 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'])
+    expect(sources('script-src')).toContain('https://static.cloudflareinsights.com/beacon.min.js/')
+    expect(sources('connect-src')).toEqual(['https://flaskor-api.buildapp.se', 'https://buildapp.se/cdn-cgi/rum', 'https://apis.google.com', 'https://www.google.com/images/cleardot.gif', 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'])
     expect(sources('default-src')).toEqual(["'none'"])
   })
 })
