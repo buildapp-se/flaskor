@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { cspPlugin } from './csp.ts'
 
 export default defineConfig({
   base: '/flaskor/',
   plugins: [
     react(),
+    cspPlugin(),
     // PWA (beslut 11, 27): skalet cachas av service workern, senaste listan ligger i localStorage (store.tsx).
     // Skrivningar kräver nät. autoUpdate: ingen "ladda om"-banner, inget pågående arbete att förlora.
     VitePWA({

@@ -340,6 +340,10 @@ function corsHeaders(origin: string | null, list: string): Record<string, string
     'access-control-max-age': '86400',
     vary: 'origin',
     'x-content-type-options': 'nosniff',
+    // Svaren är data, aldrig en sida: öppnas en API-adress direkt får inget köras, laddas eller ramas in.
+    'content-security-policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'no-referrer',
   }
 }
 

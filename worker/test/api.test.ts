@@ -29,6 +29,13 @@ describe('grindkoden (beslut 2)', () => {
   it('health kräver ingen kod', async () => {
     expect((await api('GET', '/health', undefined, {})).status).toBe(200)
   })
+  it('inget svar går att köra eller rama in som sida, varken lyckat, tomt eller nekat', async () => {
+    for (const response of [await api('GET', '/health'), await api('GET', '/api/ping'), await api('GET', '/api/drinks', undefined, {})]) {
+      expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+      expect(response.headers.get('x-frame-options')).toBe('DENY')
+      expect(response.headers.get('referrer-policy')).toBe('no-referrer')
+    }
+  })
   it('okänd origin nekas, känd får CORS-huvud', async () => {
     const bad = await api('GET', '/api/ping', undefined, { ...AUTH, origin: 'https://evil.example' })
     expect(bad.status).toBe(403)

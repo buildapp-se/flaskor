@@ -17,5 +17,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "worker/vitest.config.ts", "scripts"]
+  "include": ["vite.config.ts", "csp.ts", "vitest.config.ts", "worker/vitest.config.ts", "scripts"]
 }
