@@ -471,7 +471,7 @@ Appen använd som en människa i headless Chromium mot `vite` med låtsad inlogg
 - [x] `[P3]` (`b95e0a0`) Lägg till sparade ett drickfönster på år 20 till 30. Samma krav som i Ändra nu.
 - [x] `[P3]` (`ac01aa8`) Med en förhandsvisning framme fanns ingen knapp för att hämta ett nytt nummer. Inget eget enhetstest, bara webbläsarkörningen.
 - [x] `[P2]` (`aa028a5`) Nya tester för otestad kod i Workern: avsmakningar, uppdatering, lager och export når inte ett annat hushåll, och en trasig rad i nattens skrivning tar inte de andra med sig. Ingen bugg hittad där.
-- [ ] `[P3]` Laddas sidan om mitt i Ändra försvinner det man skrivit. Importens utkast överlever, formuläret gör det inte.
+- [x] `[P3]` (rättad 2026-12-28, se §Kvotbatch 2026-12-28) Laddas sidan om mitt i Ändra försvinner det man skrivit. Importens utkast överlever, formuläret gör det inte.
 - [ ] `[P3]` Under cirka 200 px bredd (telefon med 200 % sidzoom) ger långa namn sidscroll. 320 px, gränsen i WCAG 1.4.10, klaras.
 
 ## Kvotbatch 2026-12-23, omgång 5
@@ -483,7 +483,7 @@ Granskning av dagens ändringar (`3117f52` till `0bd8131`). Fyra fel, alla från
 - [x] `[P2]` (`22bd4d6`) Bytte man flik medan en import väntade byttes "Många på en gång" mot "Något gick fel", som stod kvar fast importen lyckades. Bara webbläsarkörningen.
 - [x] `[P3]` (`b46ee4f`) Tillbaka, framåt och tillbaka igen hamnade överst i listan i stället för där den lämnades. Bara webbläsarkörningen.
 - [x] `[P2]` (rättad i omgång 6) Tappar man nätet när man trycker Ångra efter en massborttagning försvinner Ångra, och raderna går inte att få tillbaka. Reproducerat i `probe.mjs`. Äldre än idag (`runUndo` stänger rutan innan den kört).
-- [ ] `[P3]` På 393 px går importens granskningssida att rulla 4 px i sidled: `.fl-chips--scroll` har marginalen -20 px men sidan 16 px. Äldre än idag.
+- [x] `[P3]` (rättad 2026-12-28, se §Kvotbatch 2026-12-28) På 393 px går importens granskningssida att rulla 4 px i sidled: `.fl-chips--scroll` har marginalen -20 px men sidan 16 px. Äldre än idag.
 
 ## Kvotbatch 2026-12-23, omgång 6
 
@@ -517,3 +517,12 @@ Kört utan fynd: 409, 429 och 500 när en flaska sparas, full lagring som gäst,
 
 - [ ] `[P3]` Kommer varken svaret eller listan fram efter ett tryck på antalet skickas nästa tryck som ett bestämt antal, så en ändring på en annan enhet just då kan skrivas över (`shortcut:` i `src/store.tsx`). En nyckel per tryck löser det.
 - [ ] `[P3]` Dör Workern precis efter att någon gått med i ett hushåll ligger det gamla, tomma hushållet kvar tillsammans med Sipdeck-kopplingar medlemmen gett det. Bara läst, inte kört.
+
+## Kvotbatch 2026-12-28
+
+Den byggda sidan körd på sin riktiga adress i headless Chromium och WebKit: filerna ur `dist` med zonens riktiga huvuden, riktig Firebase-SDK, riktiga flaskfoton, låtsat konto och API. Skripten (`csp.mjs`, `gapi.mjs`, `sw.mjs`, `drafts.mjs`) ligger i lanens temp-mapp `kvot-flaskor`; med `LIVE=1` kör samma skript mot det som ligger ute.
+
+- [x] `[P2]` Sidan saknade gräns för vilka skript som får köras. Mätt live före: sidans huvud är `frame-ancestors 'none'; base-uri 'self'; object-src 'none'` plus X-Frame-Options, HSTS, nosniff, Referrer-Policy och Permissions-Policy; API:t hade bara HSTS och nosniff. Nu har sidan en strikt policy (`csp.ts`, CONTEXT §Arkitektur) och API:t en helt stängd. Före: ett inbäddat skript kördes. Efter: det stoppas, och ett anrop till en främmande adress också. Inga brott i tio vyer som gäst och med konto, plus Google-fönstret (fram till Googles inloggning), fel lösenord, foto till skanningen, namnsök, uppslag, import, export som gäst, flaskfoton från Systembolaget och Caviste, och service workern med servern borta. På vägen: WebKit sätter själv en stil på varje `<select>`, och Googles skript skickar ibland en mätning; båda är insläppta exakt. Tester i `test/csp.test.ts` och `worker/test/api.test.ts`.
+- [ ] `[P3]` **Patrik, zonen:** den automatiska Headers-raden läser bara svarshuvudet och fortsätter visa fail tills zonregeln för buildapp.se får `script-src`. En regel för hela zonen träffar alla appar där; en egen för `/flaskor/*` måste bytas varje gång Firebase-versionen byts (import-mappens hash). Sidans egen policy gäller oavsett.
+- [x] `[P3]` Det man skrivit i Ändra eller Skriv in själv överlever en omladdning, ett sidbyte och en misslyckad sparning, och erbjuds tillbaka med Fortsätt eller Släng (två tryck). `drafts.mjs` på 393 och 1 280 px: texten borta före, tillbaka efter, också ett halvskrivet tal och drickfönstret ur förhandsvisningen. Har en annan enhet ändrat andra fält under tiden står det kvar. Tester i `src/draft.test.ts`. Gäller inte en flaska som hämtats från Systembolaget och inte sparats: den hämtas om.
+- [x] `[P3]` Importens granskningssida går inte längre att rulla i sidled: 4 px för bred före, 0 efter, på 360 och 393 px i båda webbläsarna.
