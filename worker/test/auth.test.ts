@@ -274,7 +274,8 @@ describe('hushåll', () => {
   it('inbjudningskoden går inte att gissa i en loop (tio per minut)', async () => {
     const a = await asUser()
     const statuses: number[] = []
-    for (let i = 0; i < 12; i++) statuses.push((await a('POST', '/api/household/join', { code: `fel${i}` })).status)
+    // Går minuten över mitt i loopen börjar taket om: högst 10 + 10 försök släpps igenom innan 429.
+    for (let i = 0; i < 21 && statuses.at(-1) !== 429; i++) statuses.push((await a('POST', '/api/household/join', { code: `fel${i}` })).status)
     expect(statuses.slice(0, 10).every((s) => s === 404)).toBe(true)
     expect(statuses.at(-1)).toBe(429)
   })
