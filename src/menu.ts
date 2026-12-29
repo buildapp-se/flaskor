@@ -22,6 +22,7 @@ export const MENU_INITIAL: MenuState = { title: '', scope: 'all', dueOnly: false
 export interface MenuEntry {
   ids: number[]
   name: string
+  /** null också när årgången redan står i namnet. */
   vintage: number | null
   size: string | null
   /** Producent, region och druvor, bara det som finns och inte redan står i namnet. */
@@ -61,7 +62,7 @@ function toEntry(d: Drink): MenuEntry {
   return {
     ids: [d.id],
     name,
-    vintage: d.vintage ?? null,
+    vintage: d.vintage && !name.includes(String(d.vintage)) ? d.vintage : null,
     size: d.kind === 'wine' && d.volume_ml && d.volume_ml !== 750 ? volume(d.volume_ml) : null,
     detail: parts.filter((p) => p && !name.toLowerCase().includes(p.toLowerCase())).join(', '),
     bar,

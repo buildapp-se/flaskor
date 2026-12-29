@@ -2554,18 +2554,16 @@ html:has(.fl-bag__bar) {
   /* Landet står i marginalen, som i en tryckt vinlista: vinerna får en egen lugn vänsterkant. */
   .fl-menu h1,
   .fl-menu h2,
-  .fl-menu__empty,
-  .fl-menu__group ul {
+  .fl-menu__empty {
     margin-left: 136px;
   }
   .fl-menu__group {
-    position: relative;
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    column-gap: 16px;
   }
-  .fl-menu h3 {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 120px;
+  .fl-menu__group ul {
+    grid-column: 2;
   }
 }
 @media (max-width: 699px) {
@@ -2624,7 +2622,6 @@ html:has(.fl-bag__bar) {
   }
   .fl-app--bare .fl-menu__bar,
   .fl-app--bare .fl-error--bar,
-  .fl-app--bare .fl-undo,
   .fl-menu li[data-out],
   .fl-menu .fl-btn,
   .fl-menu .fl-textbtn,
@@ -2637,9 +2634,7 @@ html:has(.fl-bag__bar) {
     --fl-ink-2: #4a4338;
   }
   .fl-menu h1,
-  .fl-menu h2,
-  .fl-menu h3,
-  .fl-menu__group ul {
+  .fl-menu h2 {
     margin-left: 0;
   }
   .fl-menu h1 {
@@ -2650,9 +2645,10 @@ html:has(.fl-bag__bar) {
     break-after: avoid;
   }
   /* Landet ovanför vinerna på papper: i marginalen kan det bli ensamt kvar längst ner på en sida. */
+  .fl-menu__group {
+    display: block;
+  }
   .fl-menu h3 {
-    position: static;
-    width: auto;
     margin-bottom: 8px;
   }
   .fl-menu li {

@@ -81,6 +81,11 @@ it('raden under namnet: bara det som finns och inte redan står i namnet', () =>
   ])
 })
 
+it('årgången skrivs inte två gånger när den redan står i namnet', () => {
+  const rows = [drink('Barolo 2016', { vintage: 2016 }), drink('Barolo 2016'), drink('1865 Carmenère', { vintage: 2021 })]
+  expect(list(rows).map((e) => [e.name, e.vintage, e.ids.length])).toEqual([['1865 Carmenère', 2021, 1], ['Barolo 2016', null, 2]])
+})
+
 it('en kategori som heter __proto__ är en vanlig rubrik', () => {
   expect(menuSections(list([drink('Udda', { category: '__proto__', country: 'constructor' })]))).toMatchObject([{ category: '__proto__', countries: [{ country: 'constructor' }] }])
 })

@@ -171,7 +171,7 @@ function Shell() {
   const bottles = owned.reduce((sum, d) => sum + d.count, 0)
   const value = owned.reduce((sum, d) => sum + valueOf(d), 0)
 
-  // Vinlistan visas för gäster: ingen navigering, inget hushållsvärde och inga påminnelser.
+  // Vinlistan visas för gäster: ingen navigering, inget hushållsvärde, inga påminnelser och ingen Ångra. Den väntar i nästa vy.
   const bare = route.view === 'menu'
 
   return (
@@ -242,7 +242,7 @@ function Shell() {
           </button>
         </div>
       )}
-      {undo && (
+      {undo && !bare && (
         <div className="fl-undo" role="status">
           <span>{undo}</span>
           <button type="button" disabled={undoing} onClick={runUndo}>
