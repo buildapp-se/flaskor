@@ -162,6 +162,25 @@ p {
   color: var(--fl-surface);
   font-weight: 500;
 }
+/* "Dags att dricka N" i Källaren: samma gröna som pillret Drick, accentfärgen när det är på. */
+.fl-chip--due {
+  gap: 6px;
+}
+.fl-chip--due[aria-pressed='false'] {
+  background: var(--fl-ok-tint);
+  border-color: var(--fl-ok-tint);
+  color: var(--fl-ok);
+  font-weight: 500;
+}
+.fl-chip--due i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.fl-chip--due strong {
+  font-weight: 600;
+}
 .fl-chips {
   display: flex;
   gap: var(--fl-s2);
@@ -452,12 +471,6 @@ p {
 .fl-head h1 {
   font: var(--fl-display);
 }
-.fl-head__aside {
-  display: flex;
-  align-items: center;
-  gap: var(--fl-s2);
-  font-size: 15px;
-}
 .fl-head__count {
   font-size: 13px;
   color: var(--fl-ink-2);
@@ -747,15 +760,6 @@ p {
   padding-right: 14px;
   cursor: pointer;
 }
-.fl-due {
-  display: flex;
-  align-items: center;
-  gap: var(--fl-s2);
-  font-size: 15px;
-}
-.fl-due strong {
-  font-weight: 600;
-}
 .fl-groups {
   display: flex;
   flex-direction: column;
@@ -838,6 +842,15 @@ p {
   color: var(--fl-ink-2);
   font-variant-numeric: var(--fl-nums);
   white-space: nowrap;
+}
+/* Kategorin i pillrets ställe ("Dags att dricka"): ett långt namn bryts i stället för att göra raden bredare. */
+.fl-row__pill:has(.fl-row__label) {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.fl-row__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* Mobilens rad under namnet: piller, fönster och betyg bryts hellre än att gå in i priset vid stor text. */
 .fl-row__main .fl-row__pill {
@@ -2430,5 +2443,9 @@ html:has(.fl-bag__bar) {
   }
   .fl-btn--primary {
     border: 1px solid ButtonText;
+  }
+  .fl-chip[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
   }
 }

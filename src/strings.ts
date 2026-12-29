@@ -140,11 +140,11 @@ export const S = {
   pillUnknownLong: 'Okänt · ange fönster',
   cellar: {
     title: 'Källaren',
-    dueLabel: 'Dags att dricka:',
+    dueLabel: 'Dags att dricka',
+    dueGroup: { soon: 'Sista året', drink: 'Redo nu' },
     search: 'Sök vin, öl, producent, druva',
     searchShort: 'Sök',
     all: 'Alla',
-    drinkNow: 'Drick nu',
     show: 'Visa',
     sort: { price: 'Pris', vintage: 'Årgång', windowEnd: 'Fönsterslut', count: 'Antal', name: 'Namn', vivino: 'Betyg', lastDrunk: 'Senast drucken' },
     sortLabel: 'Sortera',

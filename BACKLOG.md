@@ -565,3 +565,11 @@ Belägg: `src/unpack.test.ts`, och `unpack.mjs` (eget skript utanför repot) mot
 - [ ] `[P2]` `needs-triage` Foto av kvittot fyller kassen med flaskor, antal och pris. Kräver ändring i Workern, delar Geminis gratiskvot och behöver ett riktigt kvitto att prova mot.
 - [ ] `[P3]` `needs-triage` Gästerna kommer strax: stora flaskor som är redo nu, med temperatur och karaffering. Ligger nära "Vad öppnar vi ikväll?", som Patrik sagt nej till, så det kräver hans ja.
 - Byt foto, Exempelkällare och Ångra efter Drack en kom också upp i jämförelsen. De står redan ovan som `needs-triage`.
+
+## Dags att dricka, 2026-12-29
+
+Vald efter en jämförelse med InVintory, CellarTracker, CellarLog, Cellarion, Wine Cellar och Vinify. Antalet stod redan i Källaren men gick inte att trycka på, och filtret Drick nu låg utanför skärmen på en telefon.
+
+- [x] `[P2]` (byggt 2026-12-29) Chipset "Dags att dricka N" först i Källarens filterrad ersätter både texten och Drick nu, se CONTEXT §Vyer. Test i `src/due.test.ts`, med nyår. `due.mjs` i lanens temp-mapp `forska8-flaskor` mot byggd `dist` i gästläge med påhittade viner, 320, 393 och 1 280 px i Chromium och WebKit: hela chipset syns utan att rulla raden, första flaskan börjar 368 px ner på 393 px mot 406 live med samma data, lika många rader som talet, samma lista tillbaka efter ett tryck till, omladdning, tillbaka från en flaska, Lista, Hylla och Tabell, noll redo, tom källare, äldre sparat läge och 200 % text. axe ger inget fel, Barskåpet och Önskelistan är byte för byte som live på 393 och 1 280 px. Tvingade färger bara i Chromium: ett valt chip går nu att skilja från ett som är av, i alla vyer. Inte provat: en riktig telefon och ett riktigt konto.
+- [ ] `[P3]` `needs-triage` Viner som passerat fönstret syns inte i Dags att dricka, så ett vin till och med 2026 försvinner därifrån 1 januari. Alternativ: en tredje grupp sist. Ändrar vad talet betyder, så det är Patriks val.
+- Exempelkällare, Ångra efter Drack en, Byt foto, foto av kvittot och Gästerna kommer strax kom upp igen i jämförelsen. De står redan ovan som `needs-triage`.

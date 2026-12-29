@@ -12,11 +12,13 @@ import { Rating } from './Rating.tsx'
 import { LastDrunk } from './Tastings.tsx'
 
 /** Raden i Källaren (design §3): foto, namn och ursprung, piller, pris, antal, knappar. Mobilen visar pris och "N fl" till höger.
+ * `label` ersätter pillret, när rubriken ovanför redan säger var i fönstret vinet är.
  * Träffar sökningen maten eller kommentaren visas det fältet som en extra rad med träffen markerad. */
-export function DrinkRow({ drink, actions, query = '', muted = false }: { drink: Drink; actions?: ReactNode; query?: string; muted?: boolean }) {
+export function DrinkRow({ drink, actions, query = '', muted = false, label }: { drink: Drink; actions?: ReactNode; query?: string; muted?: boolean; label?: string }) {
   // Drickfönstret är en vingrej: öl har inget, visa ingen pill för det.
   const wine = drink.kind === 'wine'
   const state = windowState(drink.drink_from, drink.drink_to)
+  const pill = label === undefined ? wine && <Pill state={state} /> : label !== '' && <span className="fl-row__label">{label}</span>
   const range = yearRange(drink.drink_from, drink.drink_to)
   const meta = [[drink.region, drink.country].filter(Boolean).join(', '), drink.grapes].filter(Boolean).join(' · ')
   const name = drink.vintage ? `${drink.name} ${drink.vintage}` : drink.name
@@ -41,7 +43,7 @@ export function DrinkRow({ drink, actions, query = '', muted = false }: { drink:
           </div>
         )}
         <div className="fl-row__pill fl-mobile-only">
-          {wine && <Pill state={state} />}
+          {pill}
           {range}
           <Rating drink={drink} />
         </div>
@@ -57,7 +59,7 @@ export function DrinkRow({ drink, actions, query = '', muted = false }: { drink:
         )}
       </div>
       <div className="fl-row__pill fl-desktop-only">
-        {wine && <Pill state={state} />}
+        {pill}
         {range}
       </div>
       <div className="fl-row__price">{price !== null ? kr(price) : ''}</div>

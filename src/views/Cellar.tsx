@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
-import type { Drink, DrinkPatch, WindowState } from '../../shared/types.ts'
-import { windowState } from '../../shared/window.ts'
+import type { Drink, DrinkPatch } from '../../shared/types.ts'
 import { DrinkRow } from '../components/DrinkRow.tsx'
-import { Pill } from '../components/Pill.tsx'
 import { Shelf } from '../components/Shelf.tsx'
+import { dueGroups, isDue } from '../due.ts'
 import { kr } from '../format.ts'
 import { IconArrow, IconChevron, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
 import { usePersisted } from '../persist.ts'
@@ -13,7 +12,7 @@ import { useBulkActions, useStore } from '../store.tsx'
 import { S } from '../strings.ts'
 import { CellarTable } from './CellarTable.tsx'
 
-// Källaren (beslut 24, 28): ägda viner grupperade på kategori, sorterade på pris, sök och chips, "Dags att dricka: N".
+// Källaren (beslut 24, 28): ägda viner grupperade på kategori, sorterade på pris, sök och chips. Chipset "Dags att dricka N" gör listan till det som är redo.
 // Filter och sortering överlever sidbyte: de ligger i localStorage (usePersisted).
 
 /** Kategoriernas ordning i listan: rött först, som i designen; okända sist i bokstavsordning. Alla fyra visas alltid som chips. */
@@ -29,7 +28,6 @@ export function matches(d: Drink, q: string): boolean {
   return matchesWords([d.name, d.producer, d.grapes, d.region, d.country, d.vintage === null ? null : String(d.vintage), d.food, d.note, d.taste, d.style], q)
 }
 
-const DUE: ReadonlyArray<WindowState> = ['drink', 'soon']
 const LIST_SORTS = Object.keys(S.cellar.sort) as ReadonlyArray<keyof typeof S.cellar.sort>
 
 interface CellarState {
@@ -61,17 +59,22 @@ export function Cellar() {
   const categories = [...new Set([...CATEGORY_ORDER, ...present, ...(category !== null ? [category] : [])])].sort((a, b) => categoryRank(a) - categoryRank(b) || a.localeCompare(b, 'sv'))
   const countries = [...new Set([...inStock.map((d) => d.country), country].filter((c): c is string => c !== null))].sort((a, b) => a.localeCompare(b, 'sv'))
   // "Dags att dricka" räknar viner (rader) inne i fönstret eller i dess sista år, inte flaskor.
-  const due = inStock.filter((d) => DUE.includes(windowState(d.drink_from, d.drink_to))).length
+  const due = inStock.filter((d) => isDue(d)).length
   const bottles = inStock.reduce((sum, d) => sum + d.count, 0)
   const value = inStock.reduce((sum, d) => sum + valueOf(d), 0)
 
   const q = query.trim().toLowerCase()
   const keep = (d: Drink) =>
-    matches(d, q) && (category === null || (d.category ?? '') === category) && (country === null || d.country === country) && (!dueOnly || DUE.includes(windowState(d.drink_from, d.drink_to)))
+    matches(d, q) && (category === null || (d.category ?? '') === category) && (country === null || d.country === country) && (!dueOnly || isDue(d))
   const visible = inStock.filter(keep).sort(compare(sort, dir))
   // Sök och filter gäller också Slut, som i Barskåpet: annars visar sökningen på ett namn alla tomma rader.
-  const depleted = wines.filter((d) => d.count === 0 && keep(d)).sort(compare('price', 'desc'))
-  const groups = categories.map((c) => ({ category: c, rows: visible.filter((d) => (d.category ?? '') === c) })).filter((g) => g.rows.length > 0)
+  // I "Dags att dricka" hör det druckna inte hemma.
+  const depleted = dueOnly ? [] : wines.filter((d) => d.count === 0 && keep(d)).sort(compare('price', 'desc'))
+  const groups = dueOnly
+    ? dueGroups(visible).map((g) => ({ key: g.state as string, title: S.cellar.dueGroup[g.state], rows: g.rows }))
+    : categories.map((c) => ({ key: c, title: S.categoryShort[c] ?? c, rows: visible.filter((d) => (d.category ?? '') === c) })).filter((g) => g.rows.length > 0)
+  // Ordningen är given i "Dags att dricka", så sorteringen visas bara där den gör något: annars och i tabellen.
+  const sortable = !dueOnly || view === 'table'
   // Tabellen är Excel-arket: alla ägda viner, även de med noll flaskor, i en platt lista.
   const tableRows = wines.filter(keep).filter((d) => showZero || d.count > 0).sort(compare(sort, dir))
   const zeroHidden = showZero ? 0 : wines.filter(keep).filter((d) => d.count === 0).length
@@ -91,17 +94,7 @@ export function Cellar() {
     <>
       <div className="fl-head">
         <h1>{S.cellar.title}</h1>
-        <div className="fl-head__aside fl-desktop-only">
-          <span className="fl-head__count">
-            {S.bottles(bottles)} · {kr(value)}
-          </span>
-          <span className="fl-chips__sep" />
-          <Pill state="drink" />
-          <span>
-            {S.cellar.dueLabel} <strong className="fl-nums">{due}</strong>
-          </span>
-        </div>
-        <span className="fl-head__count fl-mobile-only">
+        <span className="fl-head__count">
           {S.bottles(bottles)} · {kr(value)}
         </span>
       </div>
@@ -113,19 +106,23 @@ export function Cellar() {
         </label>
         {/* Sortering (beslut 28) bredvid sökrutan: fält i en select, riktningen växlas med pilen. Lista/Tabell längst till höger. */}
         <div className="fl-sortrow">
-          <span className="fl-chips__label fl-desktop-only">{S.cellar.sortLabel}</span>
-          <select className="fl-chip fl-chip--select" value={sort} onChange={(e) => pickSort(e.target.value as SortKey)} aria-label={S.cellar.sortLabel}>
-            {LIST_SORTS.map((key) => (
-              <option key={key} value={key}>
-                {S.cellar.sort[key]}
-              </option>
-            ))}
-            {/* Tabellrubriken kan sortera på en kolumn listan saknar: visa den, annars står väljaren på fel nyckel och den går inte att välja tillbaka. */}
-            {!LIST_SORTS.includes(sort as (typeof LIST_SORTS)[number]) && <option value={sort}>{S.column[sort]}</option>}
-          </select>
-          <button className="fl-chip fl-chip--icon" title={S.cellar.sortDir[dir]} aria-label={S.cellar.sortDir[dir]} onClick={() => set({ dir: dir === 'asc' ? 'desc' : 'asc' })}>
-            <IconArrow dir={dir} />
-          </button>
+          {sortable && (
+            <>
+              <span className="fl-chips__label fl-desktop-only">{S.cellar.sortLabel}</span>
+              <select className="fl-chip fl-chip--select" value={sort} onChange={(e) => pickSort(e.target.value as SortKey)} aria-label={S.cellar.sortLabel}>
+                {LIST_SORTS.map((key) => (
+                  <option key={key} value={key}>
+                    {S.cellar.sort[key]}
+                  </option>
+                ))}
+                {/* Tabellrubriken kan sortera på en kolumn listan saknar: visa den, annars står väljaren på fel nyckel och den går inte att välja tillbaka. */}
+                {!LIST_SORTS.includes(sort as (typeof LIST_SORTS)[number]) && <option value={sort}>{S.column[sort]}</option>}
+              </select>
+              <button className="fl-chip fl-chip--icon" title={S.cellar.sortDir[dir]} aria-label={S.cellar.sortDir[dir]} onClick={() => set({ dir: dir === 'asc' ? 'desc' : 'asc' })}>
+                <IconArrow dir={dir} />
+              </button>
+            </>
+          )}
           <div className="fl-seg" role="group">
             {(['list', 'shelf', 'table'] as const).map((v) => (
               <button key={v} type="button" aria-pressed={view === v} onClick={() => set({ view: v })}>
@@ -136,6 +133,12 @@ export function Cellar() {
         </div>
         <div className="fl-chips fl-chips--scroll">
           <span className="fl-chips__label">{S.cellar.show}</span>
+          {/* Påslaget går det alltid att slå av, också när sista flaskan druckits: valet sparas. */}
+          <button className="fl-chip fl-chip--due" aria-pressed={dueOnly} disabled={due === 0 && !dueOnly} onClick={() => set({ dueOnly: !dueOnly })}>
+            <i />
+            {S.cellar.dueLabel} <strong className="fl-nums">{due}</strong>
+          </button>
+          <span className="fl-chips__sep" />
           <button className="fl-chip" aria-pressed={category === null} onClick={() => set({ category: null })}>
             {S.cellar.all}
           </button>
@@ -150,14 +153,6 @@ export function Cellar() {
               {c}
             </button>
           ))}
-          <span className="fl-chips__sep" />
-          <button className="fl-chip" aria-pressed={dueOnly} onClick={() => set({ dueOnly: !dueOnly })}>
-            {S.cellar.drinkNow}
-          </button>
-        </div>
-        <div className="fl-due fl-mobile-only">
-          <Pill state="drink" />
-          {S.cellar.dueLabel} <strong className="fl-nums">{due}</strong>
         </div>
       </div>
 
@@ -166,10 +161,10 @@ export function Cellar() {
       <div className="fl-groups" hidden={view === 'table'}>
         {wines.length === 0 && <p className="fl-muted">{S.cellar.empty}</p>}
         {wines.length > 0 && groups.length === 0 && depleted.length === 0 && <p className="fl-muted">{S.cellar.noMatch}</p>}
-        {groups.map(({ category: c, rows }) => (
-          <section key={c} className="fl-group">
+        {groups.map(({ key, title, rows }) => (
+          <section key={key} className="fl-group">
             <div className="fl-group__head">
-              <span className="fl-group__title">{S.categoryShort[c] ?? c}</span>
+              <span className="fl-group__title">{title}</span>
               <span className="fl-group__count">
                 <span className="fl-desktop-only">{S.cellar.wines(rows.length)} · </span>
                 {S.bottles(rows.reduce((sum, d) => sum + d.count, 0))} · {kr(rows.reduce((sum, d) => sum + valueOf(d), 0))}
@@ -180,7 +175,7 @@ export function Cellar() {
             ) : (
               <div className="fl-card fl-list">
                 {rows.map((d) => (
-                  <DrinkRow key={d.id} drink={d} query={q} actions={<CountStepper drink={d} onPatch={(p) => patch(d.id, p)} />} />
+                  <DrinkRow key={d.id} drink={d} query={q} label={dueOnly ? (S.categoryShort[d.category ?? ''] ?? d.category ?? '') : undefined} actions={<CountStepper drink={d} onPatch={(p) => patch(d.id, p)} />} />
                 ))}
               </div>
             )}
