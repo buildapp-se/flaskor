@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { detailPath, navigate, PATHS, useRoute } from './hash.ts'
+import { detailPath, menuPath, navigate, PATHS, useRoute } from './hash.ts'
 
 let lastSubscribe: ((onChange: () => void) => () => void) | undefined
 
@@ -39,6 +39,7 @@ describe('hash-routing', () => {
       unpack: '#/packa-upp',
       account: '#/konto',
       toplist: '#/topplistan',
+      menu: '#/vinlistan',
     })
     expect(detailPath(12)).toBe('#/flaska/12')
   })
@@ -64,6 +65,12 @@ describe('hash-routing', () => {
 
     navigate('#/konto')
     expect(useRoute()).toEqual({ view: 'account' })
+
+    navigate(menuPath('cellar'))
+    expect(useRoute()).toEqual({ view: 'menu', from: 'cellar' })
+
+    navigate(menuPath('bar'))
+    expect(useRoute()).toEqual({ view: 'menu', from: 'bar' })
 
     navigate('#/okand')
     expect(useRoute()).toEqual({ view: 'cellar' })

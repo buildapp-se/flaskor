@@ -2416,6 +2416,253 @@ html:has(.fl-bag__bar) {
   text-decoration: none;
 }
 
+/* ── Vinlistan (2026-12-29) ───────────────────────────────
+   Hemmets flaskor som en restaurangs vinlista. Bara typografi: inga kort, linjer eller piller. */
+.fl-app--bare {
+  display: block;
+}
+.fl-menu__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fl-s2) var(--fl-s3);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.fl-menu__bar .fl-seg button,
+.fl-menu__bar .fl-chip {
+  min-height: var(--fl-touch);
+}
+.fl-menu__bar .fl-seg {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+.fl-menu__back {
+  align-self: flex-start;
+  padding: 0 var(--fl-s2);
+  margin-left: calc(-1 * var(--fl-s2));
+  color: var(--fl-accent);
+  text-decoration: none;
+}
+.fl-menu__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--fl-s2);
+  /* Delar rad med Tillbaka; urvalet hamnar på raden under. */
+  flex: 1 1 calc(100% - 100px);
+}
+.fl-menu__title {
+  flex-basis: 100%;
+  margin-top: var(--fl-s2);
+}
+.fl-menu {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 56px 0 96px;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+.fl-menu h1,
+.fl-menu h2,
+.fl-menu h3 {
+  margin: 0;
+  font-family: var(--fl-font-serif);
+  font-weight: 400;
+  text-wrap: balance;
+}
+.fl-menu h1 {
+  font-size: 72px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.fl-menu__section {
+  margin-top: 72px;
+}
+.fl-menu h2 {
+  font-size: 34px;
+  line-height: 1.1;
+}
+.fl-menu__group {
+  margin-top: 28px;
+}
+.fl-menu h3 {
+  font-size: 19px;
+  font-style: italic;
+  line-height: 26px;
+  color: var(--fl-accent);
+}
+.fl-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fl-menu li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--fl-s3);
+}
+.fl-menu li + li {
+  margin-top: 18px;
+}
+.fl-menu__entry {
+  min-width: 0;
+}
+.fl-menu__name {
+  font-family: var(--fl-font-serif);
+  font-size: 22px;
+  line-height: 26px;
+  font-variant-numeric: lining-nums;
+  text-wrap: pretty;
+}
+.fl-menu__detail {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--fl-ink-2);
+  text-wrap: pretty;
+}
+.fl-menu__size {
+  font: var(--fl-body);
+  font-size: 14px;
+  color: var(--fl-ink-2);
+}
+/* Dold i Ändra: överstruken och grå, inte genomskinlig, så den går att läsa. */
+.fl-menu li[data-out] .fl-menu__name {
+  color: var(--fl-ink-2);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.fl-menu li .fl-textbtn {
+  flex: none;
+  min-width: var(--fl-touch);
+  margin-top: -9px;
+  font-size: 14px;
+}
+.fl-menu__empty {
+  margin-top: 40px;
+  color: var(--fl-ink-2);
+}
+.fl-menu__empty .fl-btn {
+  margin-top: var(--fl-s4);
+  color: var(--fl-ink);
+}
+@media (min-width: 700px) {
+  /* Landet står i marginalen, som i en tryckt vinlista: vinerna får en egen lugn vänsterkant. */
+  .fl-menu h1,
+  .fl-menu h2,
+  .fl-menu__empty,
+  .fl-menu__group ul {
+    margin-left: 136px;
+  }
+  .fl-menu__group {
+    position: relative;
+  }
+  .fl-menu h3 {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 120px;
+  }
+}
+@media (max-width: 699px) {
+  .fl-menu {
+    padding: 36px 4px 72px;
+  }
+  .fl-menu h1 {
+    font-size: 56px;
+  }
+  .fl-menu__section {
+    margin-top: 56px;
+  }
+  .fl-menu h3 {
+    margin-bottom: 10px;
+  }
+}
+
+/* Knappen Vinlista i Källarens och Barskåpets huvud. På mobil står antalet under rubriken så knappen får plats. */
+.fl-head__menu {
+  flex: none;
+  color: var(--fl-ink);
+  text-decoration: none;
+}
+.fl-head:has(.fl-head__menu) {
+  align-items: center;
+}
+.fl-head:has(.fl-head__menu) h1 {
+  flex: 1;
+}
+@media (max-width: 899px) {
+  .fl-head:has(.fl-head__menu) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--fl-s1) var(--fl-s3);
+  }
+  .fl-head__menu {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+
+@page vinlista {
+  margin: 18mm;
+}
+@media print {
+  body:has(.fl-app--bare) {
+    background: #fff;
+  }
+  .fl-app--bare {
+    page: vinlista;
+    min-height: 0;
+  }
+  .fl-app--bare .fl-main {
+    display: block;
+    padding: 0;
+  }
+  .fl-app--bare .fl-menu__bar,
+  .fl-app--bare .fl-error--bar,
+  .fl-app--bare .fl-undo,
+  .fl-menu li[data-out],
+  .fl-menu .fl-btn,
+  .fl-menu .fl-textbtn,
+  .fl-menu :is(.fl-menu__section, .fl-menu__group):not(:has(li:not([data-out]))) {
+    display: none;
+  }
+  .fl-menu {
+    max-width: none;
+    padding: 0;
+    --fl-ink-2: #4a4338;
+  }
+  .fl-menu h1,
+  .fl-menu h2,
+  .fl-menu h3,
+  .fl-menu__group ul {
+    margin-left: 0;
+  }
+  .fl-menu h1 {
+    font-size: 60px;
+  }
+  .fl-menu h2,
+  .fl-menu h3 {
+    break-after: avoid;
+  }
+  /* Landet ovanför vinerna på papper: i marginalen kan det bli ensamt kvar längst ner på en sida. */
+  .fl-menu h3 {
+    position: static;
+    width: auto;
+    margin-bottom: 8px;
+  }
+  .fl-menu li {
+    break-inside: avoid;
+  }
+  .fl-menu__section {
+    margin-top: 44px;
+  }
+}
+
 /* iOS Safari zoomar in sidan när ett fält under 16 px får fokus, och zoomen ligger kvar efteråt. På pekskärm får
    alla fält därför 16 px; desktop behåller designens 13 och 15 px. !important eftersom fälten har egna klasser. */
 @media (pointer: coarse) {
@@ -2444,7 +2691,10 @@ html:has(.fl-bag__bar) {
   .fl-btn--primary {
     border: 1px solid ButtonText;
   }
-  .fl-chip[aria-pressed='true'] {
+  .fl-chip[aria-pressed='true'],
+  .fl-menu__bar .fl-seg button[aria-pressed='true'] {
+    /* Webbläsaren lägger annars en egen platta bakom texten, i samma färg som texten. */
+    forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
   }

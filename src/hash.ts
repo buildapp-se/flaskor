@@ -12,12 +12,18 @@ export type Route =
   | { view: 'unpack' }
   | { view: 'account' }
   | { view: 'toplist' }
+  | { view: 'menu'; from: 'cellar' | 'bar' }
   | { view: 'detail'; id: number }
 
-export const PATHS = { cellar: '#/', wishlist: '#/onskelistan', bar: '#/barskapet', add: '#/lagg-till', import: '#/importera', unpack: '#/packa-upp', account: '#/konto', toplist: '#/topplistan' } as const
+export const PATHS = { cellar: '#/', wishlist: '#/onskelistan', bar: '#/barskapet', add: '#/lagg-till', import: '#/importera', unpack: '#/packa-upp', account: '#/konto', toplist: '#/topplistan', menu: '#/vinlistan' } as const
 
 export function detailPath(id: number): string {
   return `#/flaska/${id}`
+}
+
+/** Vinlistan minns var den öppnades, så Tillbaka leder rätt också efter en omladdning. */
+export function menuPath(from: 'cellar' | 'bar'): string {
+  return from === 'bar' ? `${PATHS.menu}?fran=barskapet` : PATHS.menu
 }
 
 function parse(hash: string): Route {
@@ -31,6 +37,7 @@ function parse(hash: string): Route {
   if (hash === PATHS.unpack) return { view: 'unpack' }
   if (hash === PATHS.account) return { view: 'account' }
   if (hash === PATHS.toplist) return { view: 'toplist' }
+  if (hash === PATHS.menu || hash === menuPath('bar')) return { view: 'menu', from: hash === PATHS.menu ? 'cellar' : 'bar' }
   return { view: 'cellar' }
 }
 

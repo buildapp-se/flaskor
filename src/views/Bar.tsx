@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Drink, DrinkPatch, OpenLevel } from '../../shared/types.ts'
 import { kr } from '../format.ts'
 import { detailPath, navigate } from '../hash.ts'
+import { MenuLink } from '../components/MenuLink.tsx'
 import { Rating } from '../components/Rating.tsx'
 import { Shelf } from '../components/Shelf.tsx'
 import { IconArrow, IconChevron, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
@@ -76,6 +77,7 @@ export function Bar() {
         <span className="fl-head__count">
           {S.bar.kinds(inStock.length)} · {kr(value)}
         </span>
+        <MenuLink from="bar" />
       </div>
 
       <div className="fl-toolbar">

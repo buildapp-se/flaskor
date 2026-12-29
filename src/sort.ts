@@ -4,6 +4,14 @@ import type { Drink } from '../shared/types.ts'
 export type SortKey = 'name' | 'vintage' | 'category' | 'country' | 'region' | 'grapes' | 'count' | 'price' | 'total' | 'windowEnd' | 'serve_temp' | 'decant' | 'food' | 'vivino' | 'open_level' | 'lastDrunk'
 export type SortDir = 'asc' | 'desc'
 
+/** Kategoriernas ordning i Källaren och Vinlistan: rött först, som i designen; okända sist i bokstavsordning. */
+export const CATEGORY_ORDER = ['Rött vin', 'Vitt vin', 'Rosévin', 'Mousserande vin']
+
+export function categoryRank(category: string): number {
+  const i = CATEGORY_ORDER.indexOf(category)
+  return i === -1 ? CATEGORY_ORDER.length : i
+}
+
 /**
  * Priset en rad räknas på. Ägd: inköpspris, annars dagspris. Önskad: dagspris, annars det inskrivna priset,
  * så en rad som legat i Källaren sorteras och visas på vad den kostar nu, inte vad den kostade då.

@@ -1,27 +1,20 @@
 import { useMemo, useState } from 'react'
 import type { Drink, DrinkPatch } from '../../shared/types.ts'
 import { DrinkRow } from '../components/DrinkRow.tsx'
+import { MenuLink } from '../components/MenuLink.tsx'
 import { Shelf } from '../components/Shelf.tsx'
 import { dueGroups, isDue } from '../due.ts'
 import { kr } from '../format.ts'
 import { IconArrow, IconChevron, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
 import { usePersisted } from '../persist.ts'
 import { matchesWords } from '../search.ts'
-import { compare, DEFAULT_DIR, valueOf, type SortDir, type SortKey } from '../sort.ts'
+import { CATEGORY_ORDER, categoryRank, compare, DEFAULT_DIR, valueOf, type SortDir, type SortKey } from '../sort.ts'
 import { useBulkActions, useStore } from '../store.tsx'
 import { S } from '../strings.ts'
 import { CellarTable } from './CellarTable.tsx'
 
 // Källaren (beslut 24, 28): ägda viner grupperade på kategori, sorterade på pris, sök och chips. Chipset "Dags att dricka N" gör listan till det som är redo.
 // Filter och sortering överlever sidbyte: de ligger i localStorage (usePersisted).
-
-/** Kategoriernas ordning i listan: rött först, som i designen; okända sist i bokstavsordning. Alla fyra visas alltid som chips. */
-const CATEGORY_ORDER = ['Rött vin', 'Vitt vin', 'Rosévin', 'Mousserande vin']
-
-function categoryRank(category: string): number {
-  const i = CATEGORY_ORDER.indexOf(category)
-  return i === -1 ? CATEGORY_ORDER.length : i
-}
 
 /** Sökningen träffar namn, ursprung, druva, årgång, och maten och kommentarerna, så "fläsk" hittar vinerna som passar. */
 export function matches(d: Drink, q: string): boolean {
@@ -56,6 +49,7 @@ export function Cellar() {
   const inStock = wines.filter((d) => d.count > 0)
   const present = [...new Set(inStock.map((d) => d.category ?? ''))]
   // Ett valt filter behåller sitt chip när sista flaskan druckits, annars ligger det kvar osynligt (det sparas) och tömmer listan.
+  // De fyra vinsorterna visas alltid som chips.
   const categories = [...new Set([...CATEGORY_ORDER, ...present, ...(category !== null ? [category] : [])])].sort((a, b) => categoryRank(a) - categoryRank(b) || a.localeCompare(b, 'sv'))
   const countries = [...new Set([...inStock.map((d) => d.country), country].filter((c): c is string => c !== null))].sort((a, b) => a.localeCompare(b, 'sv'))
   const bottles = inStock.reduce((sum, d) => sum + d.count, 0)
@@ -97,6 +91,7 @@ export function Cellar() {
         <span className="fl-head__count">
           {S.bottles(bottles)} · {kr(value)}
         </span>
+        <MenuLink from="cellar" />
       </div>
 
       <div className="fl-toolbar">

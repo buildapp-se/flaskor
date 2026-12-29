@@ -575,3 +575,12 @@ Vald efter en jämförelse med InVintory, CellarTracker, CellarLog, Cellarion, W
 - [x] `[P2]` (rättad 2026-12-29) Tryckte man bort sista flaskan av misstag i Dags att dricka försvann raden utan spår, eftersom Slut var dolt. Slut ligger nu kvar hopfälld sist, som i det gamla filtret Drick nu. Samma skript och testfil, röda före.
 - [ ] `[P3]` `needs-triage` Viner som passerat fönstret syns inte i Dags att dricka, så ett vin till och med 2026 försvinner därifrån 1 januari. Alternativ: en tredje grupp sist. Ändrar vad talet betyder, så det är Patriks val.
 - Exempelkällare, Ångra efter Drack en, Byt foto, foto av kvittot och Gästerna kommer strax kom upp igen i jämförelsen. De står redan ovan som `needs-triage`.
+
+## Vinlistan, 2026-12-29
+
+Vald efter en jämförelse med CellarTracker, InVintory, Cellarion, Home Bar Hero, VinoCell och Wine Cellar. Flaskor visade bara ägarens lista, med priser och knappar som ändrar antalet, så den gick inte att räcka över till en gäst.
+
+- [x] `[P2]` (byggt 2026-12-29) Knappen Vinlista i Källaren och Barskåpet, se CONTEXT §Vyer. Tester i `src/menu.test.ts` och `src/hash.test.ts`. `menu.mjs` i lanens temp-mapp `forska10-flaskor` mot byggd `dist` med sidans policy, i Chromium och WebKit på 320, 393 och 1 280 px, gästläge och låtsat konto: ett tryck öppnar listan, inget pris, antal, betyg eller anteckning i text eller markup, ingen sidscroll (inte heller vid 200 % text), tryckytor minst 44 px, axe 0 fel, valen överlever omladdning, Tillbaka går rätt, tomma lägen, 300 rader på under 0,5 s, och `flaskor.menu` borta efter Rensa lokal data, gäst till konto, kontobyte och utloggning. Fem PDF:er ur Chromium med upp till 40 poster: inga knappar, inget privat, ingen ensam rubrik sist på en sida, också när utskriften görs mitt i Ändra.
+- [x] `[P3]` (rättat 2026-12-29) Tvingade färger i Chromium: texten på ett valt chip doldes av webbläsarens platta i samma färg. Sett på urvalet i Vinlistan, rättat i den delade regeln för valda chips. Chipsen i de andra vyerna är inte sedda efteråt.
+- [ ] `[P3]` `needs-triage` Mörkt läge för kvällsbruk. Rör varje vy och går emot beslut 8 (ljust och luftigt), så det kräver Patriks ja.
+- Byt foto, Exempelkällare, foto av kvittot i Packa upp, och Ångra med stjärnrad efter Drack en kom upp igen i jämförelsen. De står redan ovan som `needs-triage`.

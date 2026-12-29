@@ -5,6 +5,7 @@ import { dropBag } from './bag.ts'
 import { dropAllDrafts } from './draft.ts'
 import { kr } from './format.ts'
 import { localCount, uploadLocal } from './local.ts'
+import { MENU_KEY } from './menu.ts'
 import { valueOf } from './sort.ts'
 import { PATHS, useRoute } from './hash.ts'
 import { IconAccount, IconAdd, IconBar, IconCellar, IconWishlist, Logo } from './icons.tsx'
@@ -21,6 +22,7 @@ import { Detail } from './views/Detail.tsx'
 import { Gate } from './views/Gate.tsx'
 import { Import } from './views/Import.tsx'
 import { Login, Verify } from './views/Login.tsx'
+import { Menu } from './views/Menu.tsx'
 import { Toplist } from './views/Toplist.tsx'
 import { Unpack } from './views/Unpack.tsx'
 import { Wishlist } from './views/Wishlist.tsx'
@@ -87,6 +89,8 @@ function SignedIn() {
       try {
         const last = localStorage.getItem(UID_KEY)
         if (last !== uid) localStorage.removeItem(CACHE_KEY)
+        // Vinlistans dolda rader är id:n i ett konto eller hos en gäst: uppladdade flaskor får nya.
+        if (last !== uid || readFlag(GUEST_KEY, 'localStorage')) localStorage.removeItem(MENU_KEY)
         // Utkasten också, men inte en gästs: de följer med in i kontot.
         if (last !== null && last !== uid) {
           localStorage.removeItem('flaskor.importDraft')
@@ -158,17 +162,21 @@ function Shell() {
   // Detaljvyn hör till Källaren eller Barskåpet i navigeringen, importen och Packa upp till Lägg till, topplistan till Önskelistan.
   const active = route.view === 'detail' ? (drinks?.find((d) => d.id === route.id)?.kind === 'spirit' ? 'bar' : 'cellar') : route.view === 'import' || route.view === 'unpack' ? 'add' : route.view === 'toplist' ? 'wishlist' : route.view
   // Fliken och skärmläsarens sidbyte säger vilken vy som är öppen, inte bara "Flaskor" (2026-11-25).
-  const viewTitle = route.view === 'detail' ? drinks?.find((d) => d.id === route.id)?.name : route.view === 'import' ? S.import.title : route.view === 'unpack' ? S.unpack.title : route.view === 'toplist' ? S.toplist.title : S.nav[route.view]
+  const viewTitle = route.view === 'menu' ? null : route.view === 'detail' ? drinks?.find((d) => d.id === route.id)?.name : route.view === 'import' ? S.import.title : route.view === 'unpack' ? S.unpack.title : route.view === 'toplist' ? S.toplist.title : S.nav[route.view]
   useEffect(() => {
+    if (viewTitle === null) return // Vinlistan sätter sin egen rubrik
     document.title = viewTitle ? `${viewTitle} · ${S.appName}` : S.appName
   }, [viewTitle])
   const owned = drinks?.filter((d) => d.owned) ?? []
   const bottles = owned.reduce((sum, d) => sum + d.count, 0)
   const value = owned.reduce((sum, d) => sum + valueOf(d), 0)
 
+  // Vinlistan visas för gäster: ingen navigering, inget hushållsvärde och inga påminnelser.
+  const bare = route.view === 'menu'
+
   return (
-    <div className="fl-app">
-      <nav className="fl-side">
+    <div className={bare ? 'fl-app fl-app--bare' : 'fl-app'}>
+      <nav className="fl-side" hidden={bare}>
         <a href={PATHS.cellar} className="fl-wordmark fl-wordmark--side">
           <Logo size={28} />
           <span>{S.appName}</span>
@@ -188,7 +196,7 @@ function Shell() {
         </div>
       </nav>
       <main className="fl-main">
-        {guest && !bannerHidden && (
+        {guest && !bannerHidden && !bare && (
           <div className="fl-guestbar" role="note">
             <span>
               <strong>{S.guest.banner}</strong>{' '}
@@ -218,11 +226,12 @@ function Shell() {
         {route.view === 'add' && <Add key={route.q} q={route.q} />}
         {route.view === 'import' && <Import />}
         {route.view === 'unpack' && <Unpack />}
+        {route.view === 'menu' && <Menu from={route.from} />}
         {route.view === 'account' && <Account onAccountChanged={loadHousehold} />}
         {/* key: en annan flaska är en ny vy, annars följer Ändra-formuläret och ett armerat Ta bort med till nästa rad. */}
         {route.view === 'detail' && <Detail key={route.id} id={route.id} />}
       </main>
-      {notice && !undo && (
+      {notice && !undo && !bare && (
         <div className="fl-undo" role="status">
           <span>{notice}</span>
           <button type="button" onClick={signIn}>
@@ -244,7 +253,7 @@ function Shell() {
           </button>
         </div>
       )}
-      <nav className="fl-bottom">
+      <nav className="fl-bottom" hidden={bare}>
         {NAV.map(({ key, path, label, Icon }) => (
           <a key={key} href={path} className="fl-bottom__link" aria-current={active === key ? 'page' : undefined}>
             <Icon />
