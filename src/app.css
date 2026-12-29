@@ -1224,7 +1224,8 @@ p {
   margin: 0;
   padding: var(--fl-s4) var(--fl-s2);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  /* em: vid större text blir det färre flaskor per rad i stället för piller som går in i varandra. */
+  grid-template-columns: repeat(auto-fill, minmax(max(76px, 5em), 1fr));
   row-gap: 20px;
   /* Klipper hyllplanen nedan vid kortets kant. */
   overflow: hidden;
@@ -1310,7 +1311,7 @@ p {
 
 @media (min-width: 900px) {
   .fl-shelf {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(max(100px, 5em), 1fr));
   }
 }
 
