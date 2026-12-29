@@ -21,6 +21,12 @@ it('sänker vätskan lika mycket per fjärdedel, och en oöppnad är full', () =
   expect(surface(null)).toBe(full)
 })
 
+it('ritar en slut flaska tom, men en önskad full', () => {
+  const y = (d: Partial<Drink>) => Number(html({ open_level: null, count: 0, ...d }).match(/<rect x="0" y="([\d.]+)"/)![1])
+  expect(y({ owned: true })).toBeGreaterThan(surface(1))
+  expect(y({ owned: false })).toBe(surface(4))
+})
+
 it('ger två flaskor på samma sida var sitt id', () => {
   const ids = [...html({}, {}).matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
   expect(ids).toHaveLength(2)

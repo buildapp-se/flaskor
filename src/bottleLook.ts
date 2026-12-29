@@ -6,6 +6,8 @@ export interface BottleSubject {
   category: string | null
   name: string
   open_level?: number | null
+  owned?: boolean
+  count?: number
 }
 
 export type BottleShape = 'wine' | 'sparkling' | 'beer' | 'spirit'
@@ -38,7 +40,7 @@ const WINES: Record<string, BottleLook> = {
 // \b räknar inte å, ä och ö som bokstäver, därför egna ordgränser för de korta orden.
 // "Lagrad" måste stå intill "rom": Systembolagets kategori för all rom heter "Rom & Lagrad sockerrörssprit".
 const SPIRITS: ReadonlyArray<[RegExp, BottleLook]> = [
-  [/bitterlikör|campari|aperol|aperitif/, spirit('#D4583A', '#5B3A2E')],
+  [/bitterlikör|campari|aperol/, spirit('#D4583A', '#5B3A2E')],
   [/bitter|angostura/, spirit('#5A3422', '#D8B65A')],
   [/kaffe/, spirit('#4A2E21', '#2F241C')],
   [/hallon/, spirit('#B23A5A', '#5B3A2E')],
@@ -52,14 +54,15 @@ const find = (text: string) => SPIRITS.find(([re]) => re.test(text.toLowerCase()
 
 function kindOf(category: string): Kind {
   if (/öl(?!\p{L})|lager|(?<!\p{L})ale(?!\p{L})|porter/iu.test(category)) return 'beer'
-  if (find(category) || /likör|sprit|punsch|grappa/i.test(category)) return 'spirit'
+  if (find(category) || /aperitif|cocktail|likör|sprit|punsch|grappa/i.test(category)) return 'spirit'
   return 'wine'
 }
 
 /** Flaskans form och färger när foto saknas. Okänt ger en neutral flaska, aldrig ett fel. */
 export function bottleLook({ kind, category, name }: BottleSubject): BottleLook {
   const cat = category?.trim() ?? ''
-  const k = kind ?? kindOf(cat)
+  // Allt utanför Systembolagets nivåer Sprit och Öl sparas som vin, också Campari och alkoholfri öl: då avgör kategorin.
+  const k = kind === undefined || kind === 'wine' ? kindOf(cat) : kind
   if (k === 'beer') return BEER
   if (k === 'spirit') return find(`${cat} ${name}`) ?? NEUTRAL_SPIRIT
   return Object.hasOwn(WINES, cat.toLowerCase()) ? WINES[cat.toLowerCase()]! : NEUTRAL_WINE

@@ -31,13 +31,14 @@ const SHAPES: Record<BottleShape, { body: string; cap: string; full: number; lab
   },
 }
 
-/** En tecknad flaska i stället för foto: form och färg efter sorten, och för en öppnad sprit hur mycket som är kvar. */
+/** En tecknad flaska i stället för foto: form och färg efter sorten, och för en öppnad sprit hur mycket som är kvar. Slut är tom. */
 export function DrawnBottle({ drink, className }: { drink: BottleSubject; className: string }) {
   // Många flaskor delar sida: utan eget id klipps alla mot den första.
   const clip = useId()
   const look = bottleLook(drink)
   const { body, cap, full, label } = SHAPES[look.shape]
-  const surface = FLOOR - ((FLOOR - full) * (drink.open_level ?? 4)) / 4
+  const left = drink.open_level ?? (drink.owned && drink.count === 0 ? 0 : 4)
+  const surface = FLOOR - ((FLOOR - full) * left) / 4
   return (
     <svg className={className} viewBox="0 0 64 142" aria-hidden="true" focusable="false">
       <clipPath id={clip}>

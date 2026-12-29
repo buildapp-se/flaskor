@@ -51,6 +51,16 @@ it('läser sorten ur kategorin när kind saknas', () => {
   expect(['Rött vin', 'Vinlåda', null].map(shape)).toEqual(['wine', 'wine', 'wine'])
 })
 
+it('ritar samma flaska i träfflistan som efter valet', () => {
+  // Systembolagets Campari och alkoholfria öl sparas som vin: allt utanför nivåerna Sprit och Öl blir det.
+  for (const [category, name] of [['Aperitifer', 'Campari Bitter'], ['Aperitifer', 'Lillet Blanc'], ['Öl', 'Guinness Alcohol free'], ['Drinkar & Cocktails', 'Limoncello Spritz'], ['Vermouth', 'Noilly Prat'], ['Rött vin', 'Barolo']] as const)
+    expect(bottleLook({ kind: 'wine', category, name })).toEqual(bottleLook({ category, name }))
+  expect(bottleLook({ kind: 'wine', category: 'Aperitifer', name: 'Campari Bitter' }).liquid).toBe(RED)
+  expect(bottleLook({ kind: 'spirit', category: 'Drinkar & Cocktails', name: 'Camparisoda' })).toEqual(bottleLook({ category: 'Drinkar & Cocktails', name: 'Camparisoda' }))
+  expect(bottleLook({ kind: 'wine', category: 'Aperitifer', name: 'Lillet Blanc' }).liquid).toBe(NEUTRAL)
+  expect(bottleLook({ kind: 'wine', category: 'Öl', name: 'Guinness Alcohol free' }).shape).toBe('beer')
+})
+
 it('sätter namnets första bokstav eller siffra på etiketten', () => {
   expect(['"östra"', ' åhus', '🍷 vin', '1689 Gin', '', '’–'].map(labelLetter)).toEqual(['Ö', 'Å', 'V', '1', '', ''])
 })
