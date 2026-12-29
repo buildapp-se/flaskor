@@ -3,6 +3,7 @@ import type { Drink, DrinkPatch, WindowState } from '../../shared/types.ts'
 import { windowState } from '../../shared/window.ts'
 import { DrinkRow } from '../components/DrinkRow.tsx'
 import { Pill } from '../components/Pill.tsx'
+import { Shelf } from '../components/Shelf.tsx'
 import { kr } from '../format.ts'
 import { IconArrow, IconChevron, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
 import { usePersisted } from '../persist.ts'
@@ -38,7 +39,7 @@ interface CellarState {
   dueOnly: boolean
   sort: SortKey
   dir: SortDir
-  view: 'list' | 'table'
+  view: 'list' | 'shelf' | 'table'
   /** Tabellen: visa även viner med noll flaskor. Av från start, så en sökning på "skaldjur" bara ger det som finns hemma. */
   showZero: boolean
 }
@@ -112,7 +113,7 @@ export function Cellar() {
         </label>
         {/* Sortering (beslut 28) bredvid sökrutan: fält i en select, riktningen växlas med pilen. Lista/Tabell längst till höger. */}
         <div className="fl-sortrow">
-          <span className="fl-chips__label">{S.cellar.sortLabel}</span>
+          <span className="fl-chips__label fl-desktop-only">{S.cellar.sortLabel}</span>
           <select className="fl-chip fl-chip--select" value={sort} onChange={(e) => pickSort(e.target.value as SortKey)} aria-label={S.cellar.sortLabel}>
             {LIST_SORTS.map((key) => (
               <option key={key} value={key}>
@@ -126,7 +127,7 @@ export function Cellar() {
             <IconArrow dir={dir} />
           </button>
           <div className="fl-seg" role="group">
-            {(['list', 'table'] as const).map((v) => (
+            {(['list', 'shelf', 'table'] as const).map((v) => (
               <button key={v} type="button" aria-pressed={view === v} onClick={() => set({ view: v })}>
                 {S.cellar.view[v]}
               </button>
@@ -174,11 +175,15 @@ export function Cellar() {
                 {S.bottles(rows.reduce((sum, d) => sum + d.count, 0))} · {kr(rows.reduce((sum, d) => sum + valueOf(d), 0))}
               </span>
             </div>
-            <div className="fl-card fl-list">
-              {rows.map((d) => (
-                <DrinkRow key={d.id} drink={d} query={q} actions={<CountStepper drink={d} onPatch={(p) => patch(d.id, p)} />} />
-              ))}
-            </div>
+            {view === 'shelf' ? (
+              <Shelf rows={rows} />
+            ) : (
+              <div className="fl-card fl-list">
+                {rows.map((d) => (
+                  <DrinkRow key={d.id} drink={d} query={q} actions={<CountStepper drink={d} onPatch={(p) => patch(d.id, p)} />} />
+                ))}
+              </div>
+            )}
           </section>
         ))}
         {depleted.length > 0 && (

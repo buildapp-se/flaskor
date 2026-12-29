@@ -1218,6 +1218,102 @@ p {
   }
 }
 
+/* ── Hyllan: flaskorna sida vid sida i Källaren och Barskåpet ── */
+.fl-shelf {
+  list-style: none;
+  margin: 0;
+  padding: var(--fl-s4) var(--fl-s2);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  row-gap: 20px;
+  /* Klipper hyllplanen nedan vid kortets kant. */
+  overflow: hidden;
+  overflow: clip;
+}
+.fl-shelf a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fl-s1);
+  height: 100%;
+  padding: 0 var(--fl-s1) var(--fl-s1);
+  border-radius: var(--fl-r-sm);
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+.fl-shelf a:focus-visible {
+  outline: 2px solid var(--fl-accent);
+  outline-offset: -2px;
+}
+.fl-shelf a:hover .fl-shelf__name {
+  text-decoration: underline;
+}
+.fl-shelf__photo {
+  display: flex;
+  align-items: flex-end;
+  height: 150px;
+  margin-bottom: var(--fl-s2);
+}
+/* Hyllplanet går genom hela kortet från varje flaska, så en halvfull rad också får en hel hylla. Därför täckande färg. */
+.fl-shelf__photo::after {
+  content: '';
+  position: absolute;
+  top: 150px;
+  left: -100vw;
+  width: 200vw;
+  border-top: 4px solid color-mix(in srgb, var(--fl-ink) 25%, var(--fl-surface));
+  pointer-events: none;
+}
+.fl-bottle--shelf {
+  width: 64px;
+  height: 142px;
+  border-radius: 0;
+  object-position: bottom;
+  /* Cavistes foton har vit bakgrund: den försvinner mot kortet. */
+  mix-blend-mode: multiply;
+}
+.fl-bottle--shelf.fl-bottle--empty {
+  width: 40px;
+  border-radius: var(--fl-r-md) var(--fl-r-md) 0 0;
+}
+.fl-shelf__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font: var(--fl-name);
+  font-size: 16px;
+  font-style: italic;
+}
+.fl-shelf__sub {
+  font: var(--fl-label);
+  font-variant-numeric: var(--fl-nums);
+  color: var(--fl-ink-2);
+}
+.fl-shelf__count {
+  position: absolute;
+  top: 0;
+  right: var(--fl-s1);
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: var(--fl-r-pill);
+  background: var(--fl-ink);
+  color: var(--fl-surface);
+  font: var(--fl-label);
+  line-height: 24px;
+  font-variant-numeric: var(--fl-nums);
+}
+
+@media (min-width: 900px) {
+  .fl-shelf {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  }
+}
+
 /* ── Slut-sektionen (beslut 30) ───────────────────────── */
 .fl-slut {
   display: flex;
@@ -1581,6 +1677,10 @@ p {
   .fl-sortrow .fl-chip--select {
     flex: 1;
     min-width: 0;
+  }
+  /* Tre vyval: på 320 px går de ner på en egen rad i stället för att klämma ihop sorteringen. */
+  .fl-sortrow:has(.fl-seg button:nth-child(3)) .fl-chip--select {
+    min-width: 96px;
   }
 }
 
@@ -2136,6 +2236,10 @@ p {
   }
 }
 @media (forced-colors: active) {
+  /* Mot en mörk systembakgrund skulle multiply svärta fotot. */
+  .fl-bottle--shelf {
+    mix-blend-mode: normal;
+  }
   .fl-btn--primary {
     border: 1px solid ButtonText;
   }

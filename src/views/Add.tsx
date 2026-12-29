@@ -489,7 +489,7 @@ function CandidateList({ candidates, disabled, onPick }: { candidates: Candidate
 }
 
 /** Flaskfotot: Systembolagets frilagda bild, eller platshållaren ur designen när bild saknas. */
-export function Bottle({ url, size }: { url: string | null; size: 'sm' | 'md' | 'lg' | 'xl' }) {
+export function Bottle({ url, size }: { url: string | null; size: 'sm' | 'md' | 'lg' | 'xl' | 'shelf' }) {
   // Äldre produkter saknar webp på Systembolagets CDN (516 Bacardi Carta Blanca gav 404 2026-09-13) men har alltid png.
   // Ett byte; saknas även png (eller svarar en egen bildlänk 404) visas platshållaren i stället för en trasig ruta.
   const [broken, setBroken] = useState<string | null>(null)

@@ -3,6 +3,7 @@ import type { Drink, DrinkPatch, OpenLevel } from '../../shared/types.ts'
 import { kr } from '../format.ts'
 import { detailPath, navigate } from '../hash.ts'
 import { Rating } from '../components/Rating.tsx'
+import { Shelf } from '../components/Shelf.tsx'
 import { IconArrow, IconChevron, IconMinus, IconPlus, IconSearch } from '../icons.tsx'
 import { usePersisted } from '../persist.ts'
 import { matchesWords } from '../search.ts'
@@ -28,7 +29,7 @@ interface BarState {
   category: string | null
   sort: SortKey
   dir: SortDir
-  view: 'list' | 'table'
+  view: 'list' | 'shelf' | 'table'
   showZero: boolean
 }
 
@@ -83,7 +84,7 @@ export function Bar() {
           <input value={query} onChange={(e) => set({ query: e.target.value })} placeholder={S.bar.search} aria-label={S.bar.search} />
         </label>
         <div className="fl-sortrow">
-          <span className="fl-chips__label">{S.bar.sortLabel}</span>
+          <span className="fl-chips__label fl-desktop-only">{S.bar.sortLabel}</span>
           <select className="fl-chip fl-chip--select" value={sort} onChange={(e) => pickSort(e.target.value as SortKey)} aria-label={S.bar.sortLabel}>
             {BAR_SORTS.map((key) => (
               <option key={key} value={key}>
@@ -97,7 +98,7 @@ export function Bar() {
             <IconArrow dir={dir} />
           </button>
           <div className="fl-seg" role="group">
-            {(['list', 'table'] as const).map((v) => (
+            {(['list', 'shelf', 'table'] as const).map((v) => (
               <button key={v} type="button" aria-pressed={view === v} onClick={() => set({ view: v })}>
                 {S.cellar.view[v]}
               </button>
@@ -151,11 +152,15 @@ export function Bar() {
               <span className="fl-group__title">{c || S.bar.all}</span>
               <span className="fl-group__count">{S.bar.kinds(rows.length)}</span>
             </div>
-            <div className="fl-spirit-grid">
-              {rows.map((d) => (
-                <SpiritCard key={d.id} drink={d} onPatch={(p) => patch(d.id, p)} />
-              ))}
-            </div>
+            {view === 'shelf' ? (
+              <Shelf rows={rows} />
+            ) : (
+              <div className="fl-spirit-grid">
+                {rows.map((d) => (
+                  <SpiritCard key={d.id} drink={d} onPatch={(p) => patch(d.id, p)} />
+                ))}
+              </div>
+            )}
           </section>
         ))}
         {depleted.length > 0 && (
