@@ -58,18 +58,18 @@ export function Cellar() {
   // Ett valt filter behåller sitt chip när sista flaskan druckits, annars ligger det kvar osynligt (det sparas) och tömmer listan.
   const categories = [...new Set([...CATEGORY_ORDER, ...present, ...(category !== null ? [category] : [])])].sort((a, b) => categoryRank(a) - categoryRank(b) || a.localeCompare(b, 'sv'))
   const countries = [...new Set([...inStock.map((d) => d.country), country].filter((c): c is string => c !== null))].sort((a, b) => a.localeCompare(b, 'sv'))
-  // "Dags att dricka" räknar viner (rader) inne i fönstret eller i dess sista år, inte flaskor.
-  const due = inStock.filter((d) => isDue(d)).length
   const bottles = inStock.reduce((sum, d) => sum + d.count, 0)
   const value = inStock.reduce((sum, d) => sum + valueOf(d), 0)
 
   const q = query.trim().toLowerCase()
-  const keep = (d: Drink) =>
-    matches(d, q) && (category === null || (d.category ?? '') === category) && (country === null || d.country === country) && (!dueOnly || isDue(d))
+  const chosen = (d: Drink) => matches(d, q) && (category === null || (d.category ?? '') === category) && (country === null || d.country === country)
+  const keep = (d: Drink) => chosen(d) && (!dueOnly || isDue(d))
+  // Talet i "Dags att dricka" är raderna ett tryck visar, inte flaskor: sök och övriga chips räknas med, de kan ligga utanför skärmen på mobil.
+  const due = inStock.filter((d) => chosen(d) && isDue(d)).length
   const visible = inStock.filter(keep).sort(compare(sort, dir))
   // Sök och filter gäller också Slut, som i Barskåpet: annars visar sökningen på ett namn alla tomma rader.
-  // I "Dags att dricka" hör det druckna inte hemma.
-  const depleted = dueOnly ? [] : wines.filter((d) => d.count === 0 && keep(d)).sort(compare('price', 'desc'))
+  // Också i "Dags att dricka": där hamnar flaskan när minus trycks av misstag.
+  const depleted = wines.filter((d) => d.count === 0 && keep(d)).sort(compare('price', 'desc'))
   const groups = dueOnly
     ? dueGroups(visible).map((g) => ({ key: g.state as string, title: S.cellar.dueGroup[g.state], rows: g.rows }))
     : categories.map((c) => ({ key: c, title: S.categoryShort[c] ?? c, rows: visible.filter((d) => (d.category ?? '') === c) })).filter((g) => g.rows.length > 0)
