@@ -282,7 +282,7 @@ function TopRow({ wine, stock }: { wine: TopWine; stock: TopStock }) {
 
   return (
     <div className="fl-wish fl-top">
-      <Bottle url={wine.image_url} size="sm" />
+      <Bottle url={wine.image_url} drink={{ ...wine, kind: 'wine' }} size="sm" />
       <div className="fl-wish__main">
         <div className="fl-wish__name">
           {wine.vintage ? `${wine.name} ${wine.vintage}` : wine.name}

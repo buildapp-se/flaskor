@@ -3,7 +3,9 @@ import { FatalError, NotFoundError } from '../../shared/errors.ts'
 import type { Candidate, Drink, DrinkPatch, Kind, LabelGuess, Preview, ScanResult } from '../../shared/types.ts'
 import { windowState } from '../../shared/window.ts'
 import { api } from '../api.ts'
+import type { BottleSubject } from '../bottleLook.ts'
 import { DraftOffer } from '../components/DraftOffer.tsx'
+import { DrawnBottle } from '../components/DrawnBottle.tsx'
 import { Locked } from '../components/Locked.tsx'
 import { Pill } from '../components/Pill.tsx'
 import { Rating } from '../components/Rating.tsx'
@@ -358,7 +360,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
                   setEditingWindow(false)
                 }}
               >
-                <Bottle url={w.image_url} size="md" />
+                <Bottle url={w.image_url} drink={w} size="md" />
                 <span className="fl-scan__text">
                   <span className="fl-scan__name">{w.vintage ? `${w.name} ${w.vintage}` : w.name}</span>
                   <span className="fl-small fl-muted">{[S.caviste.bottles(w.count), w.category, w.price_current !== null ? kr(w.price_current) : null].filter(Boolean).join(' · ')}</span>
@@ -382,7 +384,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
         <div className="fl-add__body">
           <div className="fl-card fl-add__card">
             <div className="fl-add__top">
-              <Bottle url={preview.image_url} size="lg" />
+              <Bottle url={preview.image_url} drink={preview} size="lg" />
               <div className="fl-add__facts">
                 <div className="fl-add__name">{preview.vintage ? `${preview.name} ${preview.vintage}` : preview.name}</div>
                 <div className="fl-small fl-muted">{[preview.producer, [preview.region, preview.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
@@ -477,7 +479,7 @@ function CandidateList({ candidates, disabled, onPick }: { candidates: Candidate
     <div className="fl-scan__list">
       {candidates.map((c) => (
         <button key={c.number} type="button" className="fl-scan__item" disabled={disabled} onClick={() => onPick(c.number)}>
-          <Bottle url={c.image_url} size="md" />
+          <Bottle url={c.image_url} drink={c} size="md" />
           <span className="fl-scan__text">
             <span className="fl-scan__name">{c.vintage ? `${c.name} ${c.vintage}` : c.name}</span>
             <span className="fl-small fl-muted">{[c.producer, c.category, c.volume_ml !== null ? volume(c.volume_ml) : null, c.price !== null ? kr(c.price) : null].filter(Boolean).join(' · ')}</span>
@@ -488,15 +490,15 @@ function CandidateList({ candidates, disabled, onPick }: { candidates: Candidate
   )
 }
 
-/** Flaskfotot: Systembolagets frilagda bild, eller platshållaren ur designen när bild saknas. */
-export function Bottle({ url, size }: { url: string | null; size: 'sm' | 'md' | 'lg' | 'xl' | 'shelf' }) {
+/** Flaskfotot: Systembolagets frilagda bild, eller en tecknad flaska av rätt sort när bild saknas. */
+export function Bottle({ url, drink, size }: { url: string | null; drink: BottleSubject; size: 'sm' | 'md' | 'lg' | 'xl' | 'shelf' }) {
   // Äldre produkter saknar webp på Systembolagets CDN (516 Bacardi Carta Blanca gav 404 2026-09-13) men har alltid png.
-  // Ett byte; saknas även png (eller svarar en egen bildlänk 404) visas platshållaren i stället för en trasig ruta.
+  // Ett byte; saknas även png (eller svarar en egen bildlänk 404) visas teckningen i stället för en trasig ruta.
   const [broken, setBroken] = useState<string | null>(null)
   const fallback = (e: SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget
     if (img.src.endsWith('_200.webp')) img.src = img.src.replace(/_200\.webp$/, '_200.png')
     else setBroken(url)
   }
-  return url && broken !== url ? <img className={`fl-bottle fl-bottle--${size}`} src={url} alt="" loading="lazy" onError={fallback} /> : <div className={`fl-bottle fl-bottle--${size} fl-bottle--empty`} />
+  return url && broken !== url ? <img className={`fl-bottle fl-bottle--${size}`} src={url} alt="" loading="lazy" onError={fallback} /> : <DrawnBottle drink={drink} className={`fl-bottle fl-bottle--${size} fl-bottle--drawn`} />
 }

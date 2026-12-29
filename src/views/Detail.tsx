@@ -99,7 +99,7 @@ export function Detail({ id }: { id: number }) {
       )}
 
       <div className="fl-detail__photo">
-        <Bottle url={drink.image_url} size="xl" />
+        <Bottle url={drink.image_url} drink={drink} size="xl" />
       </div>
 
       {editing ? (

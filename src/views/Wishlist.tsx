@@ -273,7 +273,7 @@ function WishRow({ drink, stock, onBuy }: { drink: Drink; stock: Stock | null; o
   const category = drink.category ? (S.categoryShort[drink.category] ?? drink.category) : null
   return (
     <div className={gone ? 'fl-wish fl-wish--gone' : 'fl-wish'}>
-      <Bottle url={drink.image_url} size="sm" />
+      <Bottle url={drink.image_url} drink={drink} size="sm" />
       <div className="fl-wish__main" onClick={(e) => !(e.target as HTMLElement).closest('a') && navigate(detailPath(drink.id))}>
         <div className="fl-wish__name">
           <a className="fl-namelink" href={detailPath(drink.id)}>

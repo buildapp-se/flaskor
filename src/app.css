@@ -538,8 +538,22 @@ p {
   flex: none;
   display: block;
 }
-.fl-bottle--empty {
-  background: repeating-linear-gradient(135deg, rgba(33, 27, 18, 0.08) 0 3px, transparent 3px 8px);
+/* Tecknad flaska när foto saknas. Konturen håller en skärmpixel i alla storlekar, så vodka och vitt vin syns mot bakgrunden. */
+.fl-bottle--drawn {
+  overflow: visible;
+}
+.fl-bottle__line {
+  stroke: color-mix(in srgb, var(--fl-ink) 60%, var(--fl-surface));
+  stroke-width: 1px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.fl-bottle__label {
+  fill: var(--fl-surface);
+}
+.fl-bottle__letter {
+  fill: var(--fl-ink);
+  font-family: var(--fl-font-serif);
 }
 .fl-bottle--sm {
   width: 32px;
@@ -558,9 +572,6 @@ p {
   height: 560px;
   border-radius: var(--fl-r-sm);
   margin: 0 auto;
-}
-.fl-bottle--xl.fl-bottle--empty {
-  background: repeating-linear-gradient(135deg, rgba(33, 27, 18, 0.08) 0 4px, transparent 4px 12px);
 }
 
 /* ── Små byggstenar som vyerna delar ──────────────────── */
@@ -1275,9 +1286,8 @@ p {
   /* Cavistes foton har vit bakgrund: den försvinner mot kortet. */
   mix-blend-mode: multiply;
 }
-.fl-bottle--shelf.fl-bottle--empty {
-  width: 40px;
-  border-radius: var(--fl-r-md) var(--fl-r-md) 0 0;
+.fl-bottle--shelf.fl-bottle--drawn {
+  mix-blend-mode: normal;
 }
 .fl-shelf__name {
   display: -webkit-box;
@@ -2240,6 +2250,9 @@ p {
   /* Mot en mörk systembakgrund skulle multiply svärta fotot. */
   .fl-bottle--shelf {
     mix-blend-mode: normal;
+  }
+  .fl-bottle__line {
+    stroke: CanvasText;
   }
   .fl-btn--primary {
     border: 1px solid ButtonText;

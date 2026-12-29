@@ -31,7 +31,7 @@ export function DrinkRow({ drink, actions, query = '', muted = false }: { drink:
   return (
     // Bara Enter på själva raden: på en knapp i den gäller tangenten knappen, annars öppnade Drack en också detaljvyn.
     <div className={muted ? 'fl-row fl-row--muted' : 'fl-row'} onClick={open} role="link" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && navigate(detailPath(drink.id))}>
-      <Bottle url={drink.image_url} size="md" />
+      <Bottle url={drink.image_url} drink={drink} size="md" />
       <div className="fl-row__main">
         <div className="fl-row__name">{name}</div>
         {(meta || drink.vivino_rating !== null || drink.rating !== null) && (

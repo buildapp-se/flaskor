@@ -224,7 +224,7 @@ export function Import() {
                         <input type="checkbox" checked={r.include} aria-label={S.import.includeOne(name)} onChange={(e) => update(r.key, { include: e.target.checked })} />
                       </td>
                       <td>
-                        <Bottle url={p?.image_url ?? null} size="sm" />
+                        <Bottle url={p?.image_url ?? null} drink={p ?? r.input} size="sm" />
                       </td>
                       <td className="fl-import__name">
                         {name}

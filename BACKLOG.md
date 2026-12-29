@@ -536,3 +536,13 @@ Vald efter en jämförelse med InVintory, CellarTracker, Cellarion, Wine Cellar,
 - [ ] `[P2]` `needs-triage` Exempelkällare för nya gäster: en knapp i den tomma Källaren som visar appen med några påhittade flaskor. Märks bara av den som inte har några flaskor än.
 - [ ] `[P3]` `needs-triage` Ångra och en frivillig stjärnrad direkt efter Drack en. Beslut 16 säger ingen ruta och inget betyg där, så det kräver Patriks ja.
 - [ ] `[P3]` `needs-triage` Världskarta över var flaskorna kommer ifrån. Tunn med några tiotal rader, och nära översiktssidan Patrik redan sagt nej till.
+
+## Tecknade flaskor, 2026-12-29
+
+Vald efter en jämförelse med BarShelf, My Bar Shelf, InVintory, Cellarion, Wine Cellar, CellarTracker och Vinify. Barskåpets 18 seedade sorter saknar foto, och namn som "Gin" har inget rätt foto att hämta, så de visades som randiga rutor.
+
+- [x] `[P2]` (byggd 2026-12-29) Flaskor utan foto ritas efter sort, och en öppnad sprit visar hur mycket som är kvar, se CONTEXT §Vyer. Tester i `test/bottleLook.test.ts` (varje vinsort, öl, alla 18 sorter ur `seed/barskap.tsv`) och `src/components/DrawnBottle.test.ts`. `drawn.mjs` i lanens temp-mapp `forska4-flaskor` mot byggd `dist` med sidans policy, gästläge, 393 och 1 280 px i Chromium och WebKit: Källaren och Barskåpet i lista och hylla, Önskelistan, detaljvyn, Lägg till och Importera utan randig ruta, trasig bild eller sidscroll; flaskorna står på hyllplanet; minus sänker vätskan en fjärdedel utan omladdning; en rättad bildlänk ger fotot igen; tvingade färger och 200 % text i Chromium. En lista med bara foton är byte för byte samma skärmbild som live före ändringen. 300 ritade flaskor på hyllan: 59 ms. axe ger inget nytt fel; de två som finns är äldre (nedan). Topplistan använder samma komponent men kräver konto och är inte sedd i webbläsaren.
+- [ ] `[P3]` `needs-triage` Vin utan kategori i Källaren ger ett tomt chip utan namn (axe `button-name`) och en grupp utan rubrik. Äldre än idag, sett live med `drawn.mjs`. Importens granskningstabell har också en tom rubrikcell (`empty-table-header`).
+- [ ] `[P2]` `needs-triage` Byt foto: en knapp i detaljvyn som söker flaskans namn hos Systembolaget och byter bara bilden när man trycker på rätt träff. Söket och träfflistan finns redan. Hjälper inte sorter som bara heter Gin eller Mörk rom.
+- [ ] `[P3]` `needs-triage` Eget foto på flaskan. Kräver lagring av bilder och en ny rad i integritetstexten.
+- Redan i backloggen sedan §Hyllan och inte upprepade: exempelkällare för nya gäster, och Ångra direkt efter Drack en.
