@@ -3,6 +3,7 @@ import { FatalError, NotFoundError } from '../../shared/errors.ts'
 import type { Candidate, Drink, DrinkPatch, Kind, LabelGuess, Preview, ScanResult } from '../../shared/types.ts'
 import { windowState } from '../../shared/window.ts'
 import { api } from '../api.ts'
+import { useBag } from '../bag.ts'
 import type { BottleSubject } from '../bottleLook.ts'
 import { DraftOffer } from '../components/DraftOffer.tsx'
 import { DrawnBottle } from '../components/DrawnBottle.tsx'
@@ -17,6 +18,7 @@ import { blankDrink } from '../local.ts'
 import { findBarcode, looksLikeEan, shrink } from '../scan.ts'
 import { useStore } from '../store.tsx'
 import { S } from '../strings.ts'
+import { bottles } from '../unpack.ts'
 import { EditForm } from './Detail.tsx'
 
 // Lägg till (design §3 "Lägg till mobil"): fält, förhandsvisning, förifyllt fönster, två sparknappar.
@@ -39,16 +41,17 @@ function describe(g: LabelGuess): string {
   return g.vintage ? `${name} ${g.vintage}` : name
 }
 
-function isVivino(q: string): boolean {
+export function isVivino(q: string): boolean {
   return /vivino\.com\//i.test(q)
 }
 
-function isCaviste(q: string): boolean {
+export function isCaviste(q: string): boolean {
   return /caviste\.se\//i.test(q)
 }
 
 export function Add({ q: asked = '' }: { q?: string }) {
   const { add, guest, drinks, patch } = useStore()
+  const packed = bottles(useBag().rows)
   // Från Sipdecks inköpshjälp (ADR 0001): söket körs direkt, och produkten väljs här innan något sparas.
   useEffect(() => {
     if (asked.trim() !== '') void searchByName(asked.trim())
@@ -286,6 +289,9 @@ export function Add({ q: asked = '' }: { q?: string }) {
             </button>
             <input ref={fileInput} type="file" accept="image/*" capture="environment" hidden onChange={onPhoto} />
             <div className="fl-small fl-muted">{S.scan.hint}</div>
+            <button className="fl-btn fl-btn--secondary" type="button" onClick={() => navigate(PATHS.unpack)}>
+              {packed > 0 ? S.unpack.resume(packed) : S.unpack.open}
+            </button>
             <a className="fl-link fl-small" href={PATHS.import}>
               {S.import.link}
             </a>
@@ -474,7 +480,7 @@ export function Add({ q: asked = '' }: { q?: string }) {
 }
 
 /** Träfflistan, delad av skanningens tre kandidater och namnsökets träffar. Ett tryck hämtar hela raden. */
-function CandidateList({ candidates, disabled, onPick }: { candidates: Candidate[]; disabled: boolean; onPick: (number: string) => void }) {
+export function CandidateList({ candidates, disabled, onPick }: { candidates: Candidate[]; disabled: boolean; onPick: (number: string) => void }) {
   return (
     <div className="fl-scan__list">
       {candidates.map((c) => (

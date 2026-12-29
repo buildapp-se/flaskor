@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, clearGate, findGate } from './api.ts'
 import { isAuthConfigured, signOutUser, subscribeToAuth, type AuthUser } from './auth.ts'
+import { dropBag } from './bag.ts'
 import { dropAllDrafts } from './draft.ts'
 import { kr } from './format.ts'
 import { localCount, uploadLocal } from './local.ts'
@@ -21,6 +22,7 @@ import { Gate } from './views/Gate.tsx'
 import { Import } from './views/Import.tsx'
 import { Login, Verify } from './views/Login.tsx'
 import { Toplist } from './views/Toplist.tsx'
+import { Unpack } from './views/Unpack.tsx'
 import { Wishlist } from './views/Wishlist.tsx'
 
 const UID_KEY = 'flaskor.uid'
@@ -89,6 +91,7 @@ function SignedIn() {
         if (last !== null && last !== uid) {
           localStorage.removeItem('flaskor.importDraft')
           dropAllDrafts()
+          dropBag()
         }
         localStorage.setItem(UID_KEY, uid)
       } catch {
@@ -152,10 +155,10 @@ function Shell() {
     api.me().then((me) => setHousehold(me.household.name), () => setHousehold(null))
   }, [guest])
   useEffect(loadHousehold, [loadHousehold])
-  // Detaljvyn hör till Källaren eller Barskåpet i navigeringen, importen till Lägg till, topplistan till Önskelistan.
-  const active = route.view === 'detail' ? (drinks?.find((d) => d.id === route.id)?.kind === 'spirit' ? 'bar' : 'cellar') : route.view === 'import' ? 'add' : route.view === 'toplist' ? 'wishlist' : route.view
+  // Detaljvyn hör till Källaren eller Barskåpet i navigeringen, importen och Packa upp till Lägg till, topplistan till Önskelistan.
+  const active = route.view === 'detail' ? (drinks?.find((d) => d.id === route.id)?.kind === 'spirit' ? 'bar' : 'cellar') : route.view === 'import' || route.view === 'unpack' ? 'add' : route.view === 'toplist' ? 'wishlist' : route.view
   // Fliken och skärmläsarens sidbyte säger vilken vy som är öppen, inte bara "Flaskor" (2026-11-25).
-  const viewTitle = route.view === 'detail' ? drinks?.find((d) => d.id === route.id)?.name : route.view === 'import' ? S.import.title : route.view === 'toplist' ? S.toplist.title : S.nav[route.view]
+  const viewTitle = route.view === 'detail' ? drinks?.find((d) => d.id === route.id)?.name : route.view === 'import' ? S.import.title : route.view === 'unpack' ? S.unpack.title : route.view === 'toplist' ? S.toplist.title : S.nav[route.view]
   useEffect(() => {
     document.title = viewTitle ? `${viewTitle} · ${S.appName}` : S.appName
   }, [viewTitle])
@@ -214,6 +217,7 @@ function Shell() {
         {route.view === 'bar' && <Bar />}
         {route.view === 'add' && <Add key={route.q} q={route.q} />}
         {route.view === 'import' && <Import />}
+        {route.view === 'unpack' && <Unpack />}
         {route.view === 'account' && <Account onAccountChanged={loadHousehold} />}
         {/* key: en annan flaska är en ny vy, annars följer Ändra-formuläret och ett armerat Ta bort med till nästa rad. */}
         {route.view === 'detail' && <Detail key={route.id} id={route.id} />}

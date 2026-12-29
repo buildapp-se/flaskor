@@ -30,8 +30,8 @@ export interface Store {
   reload(): Promise<unknown>
   /** Ger falskt när ändringen inte gick att spara: listan står då som den är sparad, och felet visas överst. */
   patch(id: number, patch: DrinkPatch): Promise<boolean>
-  /** Flera rader i en rendering: massåtgärderna. Ger id:na som sparades, och om alla är klara (en rad som någon annan tagit bort räknas som klar). En per rad ritade om hela tabellen per rad (200 rader 11 s, scenariojakten 2026-11-25). */
-  patchMany(changes: Array<[number, DrinkPatch]>): Promise<{ saved: number[]; done: boolean }>
+  /** Flera rader i en rendering: massåtgärderna. Ger id:na som sparades, och om alla är klara (en rad som någon annan tagit bort räknas som klar). Med ett tredje värde är antalet en ändring från det. En per rad ritade om hela tabellen per rad (200 rader 11 s, scenariojakten 2026-11-25). */
+  patchMany(changes: Array<[id: number, patch: DrinkPatch, countFrom?: number]>): Promise<{ saved: number[]; done: boolean }>
   /** `once`: samma nyckel vid ett nytt försök, så ett svar som kom bort inte ger en dubblett. */
   add(input: DrinkInput, once?: string): Promise<Drink>
   refresh(id: number): Promise<void>
@@ -238,7 +238,7 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
       },
       async patchMany(changes) {
         const session = currentSession()
-        const byId = new Map(changes)
+        const byId = new Map(changes.map(([id, p]) => [id, p]))
         mutate((list) => list.map((d) => (byId.has(d.id) ? { ...d, ...byId.get(d.id) } : d)))
         const rows = new Map<number, Drink>()
         const newest = new Map<number, () => boolean>()
@@ -246,12 +246,12 @@ export function StoreProvider({ onLocked, children, guest = false, onSignIn = ()
         const without = (list: Drink[]) => list.filter((d) => !gone.has(d.id))
         try {
           await guard.write(async () => {
-            for (const [id, p] of changes) {
+            for (const [id, p, from] of changes) {
               const row = await patient(
                 session,
                 () => {
                   newest.set(id, startPatch(id))
-                  return backend.patchDrink(id, p)
+                  return backend.patchDrink(id, p, from)
                 },
                 setWaiting,
               ).catch(ifGone)

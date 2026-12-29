@@ -36,6 +36,7 @@ describe('hash-routing', () => {
       bar: '#/barskapet',
       add: '#/lagg-till',
       import: '#/importera',
+      unpack: '#/packa-upp',
       account: '#/konto',
       toplist: '#/topplistan',
     })
@@ -57,6 +58,9 @@ describe('hash-routing', () => {
 
     navigate('#/importera')
     expect(useRoute()).toEqual({ view: 'import' })
+
+    navigate('#/packa-upp')
+    expect(useRoute()).toEqual({ view: 'unpack' })
 
     navigate('#/konto')
     expect(useRoute()).toEqual({ view: 'account' })

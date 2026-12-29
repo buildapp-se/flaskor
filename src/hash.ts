@@ -9,11 +9,12 @@ export type Route =
   | { view: 'bar' }
   | { view: 'add'; q: string }
   | { view: 'import' }
+  | { view: 'unpack' }
   | { view: 'account' }
   | { view: 'toplist' }
   | { view: 'detail'; id: number }
 
-export const PATHS = { cellar: '#/', wishlist: '#/onskelistan', bar: '#/barskapet', add: '#/lagg-till', import: '#/importera', account: '#/konto', toplist: '#/topplistan' } as const
+export const PATHS = { cellar: '#/', wishlist: '#/onskelistan', bar: '#/barskapet', add: '#/lagg-till', import: '#/importera', unpack: '#/packa-upp', account: '#/konto', toplist: '#/topplistan' } as const
 
 export function detailPath(id: number): string {
   return `#/flaska/${id}`
@@ -27,6 +28,7 @@ function parse(hash: string): Route {
   // #/lagg-till?q=cointreau: Sipdecks inköpshjälp öppnar söket förifyllt (ADR 0001). Produkten väljs här.
   if (hash === PATHS.add || hash.startsWith(`${PATHS.add}?`)) return { view: 'add', q: new URLSearchParams(hash.slice(PATHS.add.length + 1)).get('q') ?? '' }
   if (hash === PATHS.import) return { view: 'import' }
+  if (hash === PATHS.unpack) return { view: 'unpack' }
   if (hash === PATHS.account) return { view: 'account' }
   if (hash === PATHS.toplist) return { view: 'toplist' }
   return { view: 'cellar' }

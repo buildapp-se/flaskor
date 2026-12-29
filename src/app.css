@@ -1913,6 +1913,180 @@ p {
   font-weight: 500;
 }
 
+/* ── Packa upp (2026-12-29) ───────────────────────────── */
+.fl-unpack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1000px;
+}
+.fl-unpack__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--fl-s6);
+  align-items: start;
+}
+.fl-unpack__find {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fl-unpack__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--fl-s2);
+}
+.fl-unpack__photo {
+  grid-column: 1 / -1;
+}
+/* Raden finns alltid, så listan under den inte hoppar när något läggs i kassen. */
+.fl-unpack__said {
+  min-height: 1.5em;
+  overflow-wrap: anywhere;
+}
+.fl-unpack__byhand {
+  display: block;
+  padding: var(--fl-s3) 0;
+}
+.fl-unpack__wishes .fl-scan__item {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  background: var(--fl-surface);
+}
+.fl-unpack .fl-scan__name,
+.fl-bag__name {
+  overflow-wrap: anywhere;
+}
+.fl-unpack__inbag {
+  font: var(--fl-label);
+  color: var(--fl-accent);
+}
+.fl-unpack h2:focus {
+  outline: none;
+}
+.fl-unpack__done {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fl-unpack__next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fl-s2);
+}
+/* Kassen är en papperskasse: sicksackklippt överkant. */
+.fl-bag {
+  margin-top: 8px;
+  background: var(--fl-surface);
+  border-radius: 0 0 var(--fl-r-md) var(--fl-r-md);
+  box-shadow: var(--fl-shadow);
+  position: relative;
+}
+.fl-bag::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0 auto;
+  height: 8px;
+  background: conic-gradient(from 135deg at 50% 0, var(--fl-surface) 90deg, transparent 0) 50% 0 / 14px 8px repeat-x;
+}
+.fl-bag__head {
+  padding: 14px 16px 8px;
+}
+.fl-bag__empty {
+  padding: 0 16px 20px;
+}
+.fl-bag__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fl-bag__row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: var(--fl-s3);
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid var(--fl-line);
+}
+.fl-bag__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fl-bag__text .fl-textbtn:first-child {
+  padding-left: 0;
+}
+.fl-bag__name {
+  font: var(--fl-name);
+  font-style: italic;
+}
+.fl-bag__count {
+  align-items: center;
+}
+.fl-bag__count span {
+  min-width: 1.8em;
+  text-align: center;
+}
+.fl-bag__count button + button {
+  border-left: 0;
+}
+/* Följer med när kassen är längre än skärmen: ovanför bottennavigeringen på mobil. */
+.fl-bag__bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fl-s3);
+  padding: 12px 16px;
+  background: var(--fl-surface);
+  border-top: 1px solid var(--fl-line);
+  border-radius: 0 0 var(--fl-r-md) var(--fl-r-md);
+  font-variant-numeric: var(--fl-nums);
+}
+.fl-bag__bar .fl-btn {
+  flex: 1;
+}
+.fl-bag__bar .fl-error {
+  flex-basis: 100%;
+}
+html:has(.fl-bag__bar) {
+  scroll-padding-bottom: 90px;
+}
+@media (max-width: 899px) {
+  .fl-unpack__cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .fl-bag__bar {
+    bottom: calc(57px + max(20px, env(safe-area-inset-bottom)));
+  }
+  html:has(.fl-bag__bar) {
+    scroll-padding-bottom: calc(170px + env(safe-area-inset-bottom));
+  }
+  .fl-unpack__next .fl-btn {
+    flex: 1;
+  }
+  /* I linje med rubriken, som i de andra vyerna. */
+  .fl-unpack__find > p,
+  .fl-unpack .fl-stack-8 > h2,
+  .fl-unpack__done > h2 {
+    padding-inline: 4px;
+  }
+}
+/* Ångra-raden ligger över sidans nederkant: knappen flyttar upp så den går att trycka på. */
+.fl-unpack--raised {
+  padding-bottom: 72px;
+}
+.fl-unpack--raised .fl-bag__bar {
+  bottom: 80px;
+}
+@media (max-width: 899px) {
+  .fl-unpack--raised .fl-bag__bar {
+    bottom: calc(129px + max(20px, env(safe-area-inset-bottom)));
+  }
+}
+
 /* ── Bulkimport, ångra-rad, massåtgärder (BACKLOG 40) ── */
 .fl-import {
   display: flex;

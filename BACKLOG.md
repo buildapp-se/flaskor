@@ -549,3 +549,14 @@ Vald efter en jämförelse med BarShelf, My Bar Shelf, InVintory, Cellarion, Win
 - [x] `[P3]` (rättad 2026-12-29) Systembolagets Campari och Aperol sparas som vin och ritades som en grågrön vinflaska fast träfflistan visade en röd spritflaska; alkoholfri öl blev vinflaska. Nu samma teckning före och efter valet, och Lillet är inte längre röd. Jämfört på 30 av Systembolagets kategorier mot det riktiga söket. Test i `test/bottleLook.test.ts`.
 - [ ] `[P3]` `needs-triage` En flaska med kategorin `__proto__` kraschar Källaren (`S.categoryShort` är ett vanligt objekt). Äldre än idag, kräver att man skriver just det ordet.
 - Redan i backloggen sedan §Hyllan och inte upprepade: exempelkällare för nya gäster, och Ångra direkt efter Drack en.
+
+## Packa upp, 2026-12-29
+
+Belägg: `src/unpack.test.ts`, och `unpack.mjs` (eget skript utanför repot) mot byggd app i Chromium och WebKit, 393 och 1 280 px plus 320 px och 200 % text, i gästläge och med låtsat konto och API.
+
+- [x] `[P1]` Sex flaskor (två önskade, en ägd, en sprit, två nya) ställs in med 11 tryck och en sparning. Uppmätt i skriptet; genom Lägg till är det fyra tryck per flaska och en detaljsida efter varje.
+- [x] `[P1]` Ingen dubblett när en skrivning faller eller svaret kommer bort: fjärde skrivningen fälld, och vart och ett av de sex svaren tappat med omladdning och nytt försök.
+- [x] `[P2]` Ångra ger tillbaka alla rader som de var. Utloggning mitt i en sparning stannar tyst och tömmer kassen.
+- [ ] `[P2]` `needs-triage` Foto av kvittot fyller kassen med flaskor, antal och pris. Kräver ändring i Workern, delar Geminis gratiskvot och behöver ett riktigt kvitto att prova mot.
+- [ ] `[P3]` `needs-triage` Gästerna kommer strax: stora flaskor som är redo nu, med temperatur och karaffering. Ligger nära "Vad öppnar vi ikväll?", som Patrik sagt nej till, så det kräver hans ja.
+- Byt foto, Exempelkällare och Ångra efter Drack en kom också upp i jämförelsen. De står redan ovan som `needs-triage`.
