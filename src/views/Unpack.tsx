@@ -229,6 +229,8 @@ export function Unpack() {
     const created: number[] = []
     /** Hur raderna som fanns såg ut före den första ändringen. */
     const before = new Map<number, DrinkPatch>()
+    /** Antalet efter sparningen: Ångra drar av skillnaden, så en flaska som druckits sedan dess inte kommer tillbaka. */
+    const after = new Map<number, number>()
     const ids = new Set<number>()
     let saved = 0
     let complete = false
@@ -239,6 +241,7 @@ export function Unpack() {
       changeBag(() => left)
       for (const l of landed) {
         if (!before.has(l.id)) before.set(l.id, l.before)
+        after.set(l.id, now.find((d) => d.id === l.id)!.count)
         ids.add(l.id)
         saved += l.count
       }
@@ -255,6 +258,7 @@ export function Unpack() {
           session.throwIfAborted()
           if (!result.saved.includes(drink.id)) throw new FatalError(`drink ${drink.id} was not saved`)
           if (!before.has(drink.id)) before.set(drink.id, c.before)
+          after.set(drink.id, c.patch.count!)
           ids.add(drink.id)
         } else {
           mark({ id: null, count: s.count, before: {} })
@@ -275,10 +279,14 @@ export function Unpack() {
     if (saved > 0) {
       let changes = [...before]
       let added = created
+      let retry = false
       setUndo(S.unpack.undo(saved), async () => {
         if (changes.length > 0) {
-          if (!(await patchMany(changes)).done) return false
-          changes = []
+          // Vid ett nytt försök är antalet bestämt: skillnaden kan redan vara avdragen, fast svaret kom bort.
+          const { saved: back, done: all } = await patchMany(changes.map(([id, b]) => [id, b, retry || b.owned !== undefined ? undefined : after.get(id)]))
+          retry = true
+          changes = all ? [] : changes.filter(([id]) => !back.includes(id))
+          if (!all) return false
         }
         if (added.length > 0) {
           const gone = new Set(await remove(added))
@@ -402,7 +410,8 @@ export function Unpack() {
                   </div>
                 )}
                 {sum !== null && <span className="fl-amount">{kr(sum)}</span>}
-                <button className="fl-btn fl-btn--primary" type="button" disabled={locking || pending} onClick={() => void save()}>
+                {/* Väntar in sökningen: en flaska som läggs på en rad som just skrivs försvann annars med raden. */}
+                <button className="fl-btn fl-btn--primary" type="button" disabled={locking || pending || busy !== null} onClick={() => void save()}>
                   {saving ? S.unpack.saving(saving.at, saving.of) : S.unpack.save(bottles(rows))}
                 </button>
               </div>

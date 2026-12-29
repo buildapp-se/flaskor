@@ -557,6 +557,11 @@ Belägg: `src/unpack.test.ts`, och `unpack.mjs` (eget skript utanför repot) mot
 - [x] `[P1]` Sex flaskor (två önskade, en ägd, en sprit, två nya) ställs in med 11 tryck och en sparning. Uppmätt i skriptet; genom Lägg till är det fyra tryck per flaska och en detaljsida efter varje.
 - [x] `[P1]` Ingen dubblett när en skrivning faller eller svaret kommer bort: fjärde skrivningen fälld, och vart och ett av de sex svaren tappat med omladdning och nytt försök.
 - [x] `[P2]` Ångra ger tillbaka alla rader som de var. Utloggning mitt i en sparning stannar tyst och tömmer kassen.
+- [x] `[P1]` (rättad 2026-12-29) Trycktes Ställ in medan en sökning eller ett foto var på väg kunde flaskan försvinna: lades den på en rad som just skrevs gick den bort med raden. Knappen väntar nu in sökningen. `probe.mjs` i lanens temp-mapp `forska6-prov-flaskor`, i Chromium och WebKit: 3 + 2 gav 4 före, 5 efter. Bara webbläsarkörningen, som de två närmast.
+- [x] `[P2]` (rättad 2026-12-29) Ångra efter att en av flaskorna druckits gav tillbaka det gamla antalet: 3 + 1 - 1 druckna gav 3, nu 2. Kommer svaret på Ångra bort och man trycker igen blir allt ändå som före.
+- [x] `[P2]` (rättad 2026-12-29) Rensa lokal data lämnade kassen kvar.
+- [x] `[P2]` (rättad 2026-12-29) En flik som visat kassen och sedan en annan vy behöll den i minnet, så en kasse som ställts in i en annan flik gick att ställa in en gång till. Test i `src/unpack.test.ts`, rött före, och `probe.mjs`.
+- [ ] `[P3]` `needs-triage` Ångra tömmer det som ställts in men lägger inte tillbaka flaskorna i kassen, så den som bara ville rätta ett antal får börja om.
 - [ ] `[P2]` `needs-triage` Foto av kvittot fyller kassen med flaskor, antal och pris. Kräver ändring i Workern, delar Geminis gratiskvot och behöver ett riktigt kvitto att prova mot.
 - [ ] `[P3]` `needs-triage` Gästerna kommer strax: stora flaskor som är redo nu, med temperatur och karaffering. Ligger nära "Vad öppnar vi ikväll?", som Patrik sagt nej till, så det kräver hans ja.
 - Byt foto, Exempelkällare och Ångra efter Drack en kom också upp i jämförelsen. De står redan ovan som `needs-triage`.

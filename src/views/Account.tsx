@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { FatalError, NotFoundError, TransientError } from '../../shared/errors.ts'
 import type { Account as AccountData, ExportData, ImportItem, SipdeckCode, SipdeckLink } from '../../shared/types.ts'
 import { api } from '../api.ts'
+import { dropBag } from '../bag.ts'
 import { Confirm } from '../components/Confirm.tsx'
 import { dateShort } from '../format.ts'
 import { linkUrl } from '../sipdeck.ts'
@@ -346,6 +347,7 @@ function GuestAccount() {
                 if (!armed) return setArmed(true)
                 clearLocal()
                 dropAllDrafts()
+                dropBag()
                 setArmed(false)
                 void reload()
               }}

@@ -116,4 +116,16 @@ describe('kassen i webbläsaren', () => {
     expect(readBag()).toEqual({ rows: [], saving: null })
     expect(kept.size).toBe(0)
   })
+  it('följer en annan flik också när ingen vy visar den: en inställd kasse ställs inte in igen', async () => {
+    let saved: string | null = JSON.stringify([bought(sb)])
+    const tab = new EventTarget()
+    vi.stubGlobal('localStorage', { getItem: () => saved })
+    vi.stubGlobal('window', tab)
+    vi.resetModules()
+    const bag = await import('./bag.ts')
+    expect(bag.readBag().rows).toHaveLength(1)
+    saved = null
+    tab.dispatchEvent(Object.assign(new Event('storage'), { key: 'flaskor.unpack' }))
+    expect(bag.readBag().rows).toEqual([])
+  })
 })

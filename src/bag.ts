@@ -55,16 +55,15 @@ export function dropBag(): void {
 }
 
 function subscribe(notify: () => void): () => void {
-  // En annan flik ändrade kassen.
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY || e.key === null) set({ ...readBag(), rows: load() })
-  }
   listeners.add(notify)
-  window.addEventListener('storage', onStorage)
-  return () => {
-    listeners.delete(notify)
-    window.removeEventListener('storage', onStorage)
-  }
+  return () => listeners.delete(notify)
 }
+
+// En annan flik ändrade kassen. Lyssnar alltid, inte bara när kassen syns: annars visade den här fliken senare en kasse som
+// redan ställts in, och samma flaskor räknades en gång till.
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY || e.key === null) set({ ...readBag(), rows: load() })
+  })
 
 export const useBag = (): Bag => useSyncExternalStore(subscribe, readBag)
