@@ -35,9 +35,10 @@ export interface Need {
   decantMinutes: number
 }
 
-/** "16-18", "16–18", "10" eller "10 °C". Allt annat, och orimliga tal, är oläsligt: null. */
+/** "16-18", "16–18", "8 till 10 grader", "ca 10 °C". Allt annat, och orimliga tal, är oläsligt: null. */
 export function parseTemp(text: string | null | undefined): { low: number; high: number } | null {
-  const m = (text ?? '').match(/^\s*(\d+(?:[.,]\d+)?)\s*(?:[-–]\s*(\d+(?:[.,]\d+)?)\s*)?(?:°\s*C?)?\s*$/i)
+  const plain = (text ?? '').replace(/grader|°\s*C?|\bca\b\.?|\bcirka\b/gi, ' ').replace(/till|[–—]/gi, '-')
+  const m = plain.match(/^\s*(\d+(?:[.,]\d+)?)\s*(?:-\s*(\d+(?:[.,]\d+)?)\s*)?$/)
   if (!m) return null
   const a = Number(m[1]!.replace(',', '.'))
   const b = m[2] === undefined ? a : Number(m[2].replace(',', '.'))
@@ -45,9 +46,9 @@ export function parseTemp(text: string | null | undefined): { low: number; high:
   return high > 0 && high <= 25 ? { low, high } : null
 }
 
-/** Vad flaskan behöver före serveringen, eller null när det inte finns något att planera. */
-export function servingNeed(d: Drink): Need | null {
-  if (d.kind === 'spirit' || !atHome(d)) return null
+/** Vad flaskan behöver före serveringen, eller null när det inte finns något att planera. `started`: den sista flaskan kan vara avräknad med Drack en när den öppnades. */
+export function servingNeed(d: Drink, started = false): Need | null {
+  if (d.kind === 'spirit' || !(started ? d.owned : atHome(d))) return null
   const own = parseTemp(d.serve_temp)
   const general = own || d.kind !== 'wine' ? undefined : GUIDE.find(([re]) => re.test(d.category ?? ''))
   const decantMinutes = Math.max(0, Math.round((d.decant_hours ?? 0) * 60))
@@ -97,7 +98,9 @@ export function planSteps(need: Need, { at, from, started, done = {} }: Plan): S
   for (const [act, minutes] of acts(need, from)) {
     const t = at - minutes * MINUTE
     const was = done[act]
-    time.set(act, was !== undefined && (act === 'decant' || t <= started) ? was : Math.min(at, Math.max(t, started)))
+    // Ett svalt vin står kvar i kylen när tiden skjuts fram. Ett rött blir för kallt av det, så dess halvtimme räknas om.
+    const stays = act === 'decant' || (act === 'in' && need.high !== null && need.high < 14)
+    time.set(act, was !== undefined && (stays || t <= started) ? was : Math.min(at, Math.max(t, started)))
   }
   // Sent ute hamnar två förflyttningar på samma minut: då räknas bara den som kyler mest.
   if (time.has('in') && time.get('out') === time.get('in')) time.delete('out')
@@ -121,9 +124,13 @@ export function planSteps(need: Need, { at, from, started, done = {} }: Plan): S
   return [...steps, { key: steps.length === 0 && from === 'fridge' ? 'serveOut' : 'serve', at, carafe: decant !== undefined }]
 }
 
-/** Det som passerat i en plan, för att ändra tiden utan att be om samma sak igen. */
-export function doneActs(steps: readonly Step[], now: number): Done {
+/** Skjuts serveringen fram så här långt är det en ny kväll: gårdagens karaffering räknas inte. */
+const NEW_EVENING = 12 * 60 * MINUTE
+
+/** Det som passerat i en plan, för att ändra tiden till `to` utan att be om samma sak igen. */
+export function doneActs(steps: readonly Step[], now: number, to = now): Done {
   const done: Done = {}
+  if (to - steps.at(-1)!.at >= NEW_EVENING) return done
   for (const { key, at } of steps) {
     if (at > now) continue
     if (key === 'in' || key === 'decantIn') done.in = at
@@ -160,9 +167,9 @@ export function nextAt(clock: string, now: number): number {
 }
 
 /** 19:00 när allt hinns med till dess, annars första halvtimmen då det gör det. */
-export function defaultAt(need: Need, from: Place, now: number): number {
+export function defaultAt(need: Need, from: Place, now: number, done?: Done): number {
   const seven = new Date(now).setHours(19, 0, 0, 0)
-  const ready = floorMinute(now) + lead(need, from)
+  const ready = floorMinute(now) + lead(need, from, done)
   return seven >= ready ? seven : ceilTo(ready, 30)
 }
 

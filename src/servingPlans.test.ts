@@ -42,9 +42,13 @@ describe('planerna som gäller', () => {
     const rows = activePlans([plan(1), plan(2, { at: NOW + 2 * HOUR })], [drink(1), drink(2)], NOW)
     expect(rows.map((r) => r.drink.id)).toEqual([2, 1])
   })
-  it('inte en rad som är borta, slut eller på önskelistan, och inget medan listan laddas', () => {
-    expect(activePlans([plan(1), plan(2), plan(3)], [drink(2, { count: 0 }), drink(3, { owned: false })], NOW)).toEqual([])
+  it('inte en rad som är borta eller på önskelistan, och inget medan listan laddas', () => {
+    expect(activePlans([plan(1), plan(3)], [drink(3, { owned: false, count: 0 })], NOW)).toEqual([])
     expect(activePlans([plan(1)], null, NOW)).toEqual([])
+  })
+  it('sista flaskan avräknad när den öppnades: planen gäller fram till serveringen', () => {
+    const of = (now: number) => activePlans([plan(1)], [drink(1, { count: 0 })], now).length
+    expect([of(NOW + 6 * HOUR), of(NOW + 7 * HOUR)]).toEqual([1, 0])
   })
   it('borta tre timmar efter serveringen', () => {
     const of = (now: number) => activePlans([plan(1)], [drink(1)], now).length

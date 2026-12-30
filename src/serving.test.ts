@@ -18,9 +18,10 @@ describe('temperaturen', () => {
     expect(parseTemp(' 18 - 16 °C')).toEqual({ low: 16, high: 18 })
     expect(parseTemp('10')).toEqual({ low: 10, high: 10 })
     expect(parseTemp('13,5')).toEqual({ low: 13.5, high: 13.5 })
+    for (const t of ['8 till 10', '8 till 10 grader', 'ca 8-10 °C', '8°–10°', 'Cirka 8 — 10 grader']) expect(parseTemp(t)).toEqual({ low: 8, high: 10 })
   })
   it('allt annat är oläsligt, också orimliga tal', () => {
-    for (const t of [null, undefined, '', 'Rumstemperatur', '-5', '0', '61', '16-', '8 till 10']) expect(parseTemp(t)).toBeNull()
+    for (const t of [null, undefined, '', 'Rumstemperatur', '-5', '0', '61', '16-', '8 till', 'till 10', 'ca']) expect(parseTemp(t)).toBeNull()
   })
   it('ett vin utan temperatur får Systembolagets riktvärde för sin sort, annars inget', () => {
     expect(servingNeed(drink({ category: 'Rött vin' }))).toEqual({ low: 16, high: 18, guide: true, decantMinutes: 0 })
@@ -106,6 +107,19 @@ describe('ändrad tid', () => {
     const white = planSteps(need(10, 2), { at: time(19), from: 'room', started: time(12) })
     const moved = { at: time(19, 30), from: 'room' as const, started: time(18), done: doneActs(white, time(18)) }
     expect(planSteps(need(10, 2), moved).map((s) => `${hhmm(s.at)} ${s.key}`)).toEqual(['17:00 decantIn', '19:30 serve'])
+  })
+  it('ett svalt vin står kvar i kylen också när dess nya klockslag inte kommit än', () => {
+    for (const [high, keys] of [[10, ['17:00 in', '20:00 serve']], [12, ['16:30 in', '19:30 out', '20:00 serve']]] as const) {
+      const cold = planSteps(need(high), { at: time(19), from: 'room', started: time(12) })
+      const moved = { at: time(20), from: 'room' as const, started: time(17, 5), done: doneActs(cold, time(17, 5), time(20)) }
+      expect(planSteps(need(high), moved).map((s) => `${hhmm(s.at)} ${s.key}`)).toEqual(keys)
+    }
+  })
+  it('en försenad middag föreslås samma kväll, och nästa dag börjar planen om', () => {
+    const done = doneActs(old, time(19, 10))
+    expect(defaultAt(need(18, 2), 'room', time(19, 10), done)).toBe(time(19, 30))
+    expect(doneActs(old, time(19, 10), time(19, 30))).toEqual(done)
+    expect(doneActs(old, time(19, 10), time(19, 0, 31))).toEqual({})
   })
 })
 

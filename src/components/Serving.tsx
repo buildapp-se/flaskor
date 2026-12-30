@@ -19,9 +19,9 @@ function dayText(at: number, now: number): string {
 
 /** Servera i detaljvyn: när flaskan ska stå på bordet, och klockslagen dit. */
 export function Serving({ drink }: { drink: Drink }) {
-  const need = servingNeed(drink)
-  const now = useNow(need !== null)
+  const now = useNow(servingNeed(drink, true) !== null)
   const active = activePlans(usePlans(), [drink], now)[0]
+  const need = active?.need ?? servingNeed(drink)
   const [changing, setChanging] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
   const id = useId()
@@ -54,21 +54,21 @@ export function Serving({ drink }: { drink: Drink }) {
           <Small need={need} from={active.plan.from} />
         </>
       ) : (
-        <Planner drink={drink} need={need} now={now} old={active} onSaved={then(() => {})} />
+        <Planner drink={drink} need={need} now={now} old={active} onSaved={then(() => {})} onMoved={() => title.current?.focus()} />
       )}
     </section>
   )
 }
 
-function Planner({ drink, need, now, old, onSaved }: { drink: Drink; need: Need; now: number; old: ActivePlan | undefined; onSaved: () => void }) {
+function Planner({ drink, need, now, old, onSaved, onMoved }: { drink: Drink; need: Need; now: number; old: ActivePlan | undefined; onSaved: () => void; onMoved: () => void }) {
   const [from, setFrom] = useState<Place>(old?.plan.from ?? 'room')
-  const [picked, setPicked] = useState<number | null>(old?.plan.at ?? null)
+  const [picked, setPicked] = useState<number | null>(old && old.plan.at > now ? old.plan.at : null)
   // Förslaget räknas från när vyn öppnades, så klockslaget inte byts medan man tittar på det.
   const [opened] = useState(now)
-  const suggested = defaultAt(need, from, opened)
+  const suggested = defaultAt(need, from, opened, old && doneActs(old.steps, opened))
   const wanted = picked ?? suggested
   const at = wanted >= now - 60_000 ? wanted : nextAt(clock(wanted), now)
-  const done = old ? doneActs(old.steps, now) : {}
+  const done = old ? doneActs(old.steps, now, at) : {}
   const plan = { at, from, started: now, done }
   const steps = planSteps(need, plan)
   const earliest = tooLate(need, plan, now)
@@ -107,7 +107,10 @@ function Planner({ drink, need, now, old, onSaved }: { drink: Drink; need: Need;
             {T.late(clock(at), [dayText(earliest, now), clock(earliest)].filter(Boolean).join(' '))}
             {need.high !== null && need.high <= 10 && from === 'room' && ` ${T.ice}`}
           </p>
-          <button type="button" className="fl-btn fl-btn--secondary fl-btn--sm" onClick={() => setPicked(earliest)}>
+          <button type="button" className="fl-btn fl-btn--secondary fl-btn--sm" onClick={() => {
+              setPicked(earliest)
+              onMoved()
+            }}>
             {T.moveTo(clock(earliest))}
           </button>
         </div>

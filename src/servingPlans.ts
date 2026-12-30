@@ -94,12 +94,12 @@ export interface ActivePlan {
   current: number
 }
 
-/** Planerna som gäller, tidigast nästa steg först. En rad som är borta, slut eller utan något att planera räknas inte. */
+/** Planerna som gäller, tidigast nästa steg först. En rad som är borta eller utan något att planera räknas inte, en som är slut bara fram till serveringen. */
 export function activePlans(saved: readonly SavedPlan[], drinks: readonly Drink[] | null, now: number): ActivePlan[] {
   return saved
     .flatMap((plan) => {
       const drink = drinks?.find((d) => d.id === plan.id)
-      const need = drink ? servingNeed(drink) : null
+      const need = drink ? servingNeed(drink, now < plan.at) : null
       if (!drink || !need || now > plan.at + KEEP_AFTER) return []
       const steps = planSteps(need, plan)
       return [{ plan, drink, need, steps, current: currentStep(steps, now) }]

@@ -421,7 +421,7 @@ export const S = {
     change: 'Ändra tiden',
     saveTime: 'Spara tiden',
     remove: 'Ta bort planen',
-    guide: 'Flaskan saknar egen temperatur, så planen följer Systembolagets riktvärde.',
+    guide: 'Flaskan har ingen temperatur som går att läsa, så planen följer Systembolagets riktvärde.',
     /** Före länken, länken, efter länken. */
     advice: ['Tiderna följer ', 'Systembolagets råd', ' och är ungefärliga.'],
     adviceOut: [' Timmen ur kylen är ett råd från ', 'Boston University', '.'],
