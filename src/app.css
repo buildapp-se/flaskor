@@ -133,7 +133,8 @@ p {
   font-size: 13px;
   padding: 0 12px;
 }
-.fl-btn:disabled {
+.fl-btn:disabled,
+.fl-btn[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }

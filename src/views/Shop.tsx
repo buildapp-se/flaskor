@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { FatalError } from '../../shared/errors.ts'
 import type { Drink } from '../../shared/types.ts'
 import { changeBag, useBag } from '../bag.ts'
@@ -29,6 +29,8 @@ export function Shop() {
   const [state, set] = usePersisted(SHOP_KEY, SHOP_INITIAL)
   const [store, pickStore] = useSavedStore()
   const [picking, setPicking] = useState(false)
+  /** Väljaren har varit öppen: Byt butik får tillbaka fokus när den ritas igen. */
+  const [picked, setPicked] = useState(false)
   const [locked, setLocked] = useState(false)
   /** `first`: det finns inget äldre saldo i butiken att visa under tiden. */
   const [checking, setChecking] = useState<'first' | 'again' | null>(null)
@@ -49,6 +51,12 @@ export function Shop() {
   // Först när hela kollen är klar: listan ska inte flytta sig uppåt mitt i ett tryck.
   const compact = at !== null && checking !== 'first'
   const sum = total(bag)
+  const inBag = (d: Drink) => findRow(bag, wishRow(d))
+
+  function closePicker() {
+    setPicking(false)
+    setPicked(true)
+  }
 
   async function check(storeId: string) {
     const session = currentSession()
@@ -92,7 +100,7 @@ export function Shop() {
   const list = (drinks: Drink[]) => (
     <ul className="fl-card fl-shop__rows">
       {drinks.map((d) => (
-        <ShopRow key={d.id} drink={d} stock={stock[d.id]} inBag={findRow(bag, wishRow(d))} disabled={saving !== null} />
+        <ShopRow key={d.id} drink={d} stock={stock[d.id]} inBag={inBag(d)} disabled={saving !== null} />
       ))}
     </ul>
   )
@@ -130,10 +138,15 @@ export function Shop() {
                     autoFocus={picking}
                     onPick={(id) => {
                       pickStore(id)
-                      setPicking(false)
+                      closePicker()
                       void check(id)
                     }}
                   />
+                  {store && (
+                    <button type="button" className="fl-textbtn" onClick={closePicker}>
+                      {S.shop.cancel}
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
@@ -141,13 +154,14 @@ export function Shop() {
                     <span className="fl-stockbar__store">
                       {store.city} · {store.address}
                     </span>
-                    <button type="button" className="fl-textbtn" onClick={() => setPicking(true)}>
+                    <button type="button" className="fl-textbtn" autoFocus={picked} onClick={() => setPicking(true)}>
                       {S.stock.change}
                     </button>
                   </div>
                   <div className={compact ? 'fl-stockbar__row fl-shop__check' : 'fl-shop__check'}>
                     {compact && <span className="fl-small fl-muted">{S.toplist.checked(checkedAt(at))}</span>}
-                    <button type="button" className={compact ? 'fl-textbtn' : 'fl-btn fl-btn--primary'} disabled={checking !== null} onClick={() => void check(store.id)}>
+                    {/* Inte disabled: då tappar tangentbordet sin plats varje gång lagret kollas. */}
+                    <button type="button" className={compact ? 'fl-textbtn' : 'fl-btn fl-btn--primary'} aria-disabled={checking !== null} onClick={() => checking === null && void check(store.id)}>
                       {checking ? S.stock.loading : compact ? S.toplist.again : S.toplist.check}
                     </button>
                   </div>
@@ -172,7 +186,7 @@ export function Shop() {
               {list(here)}
             </section>
           )}
-          {at !== null && here.length === 0 && !checking && <p>{S.shop.noneHere}</p>}
+          {at !== null && here.length === 0 && unchecked.length === 0 && !checking && <p>{S.shop.noneHere}</p>}
           {unchecked.length > 0 && (
             <section className="fl-stack-8">
               <GroupHead title={at === null ? S.shop.toBuy : S.shop.unchecked} n={unchecked.length} />
@@ -180,10 +194,9 @@ export function Shop() {
             </section>
           )}
           {absent.length > 0 && (
-            <details className="fl-shop__absent">
-              <summary>{S.shop.absent(absent.length)}</summary>
+            <Absent n={absent.length} picked={absent.some(inBag)}>
               {list(absent)}
-            </details>
+            </Absent>
           )}
           {at !== null && <p className="fl-small fl-muted">{S.toplist.hint}</p>}
         </>
@@ -210,6 +223,20 @@ function GroupHead({ title, n }: { title: string; n: number }) {
     <h2 className="fl-title fl-shop__head">
       {title} <span className="fl-head__count">{n}</span>
     </h2>
+  )
+}
+
+/** Hopfälld, men öppnas när något där är avbockat: annars försvinner flaskan ur sikte fast den räknas längst ned. */
+function Absent({ n, picked, children }: { n: number; picked: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(picked)
+  useEffect(() => {
+    if (picked) setOpen(true)
+  }, [picked])
+  return (
+    <details className="fl-shop__absent" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{S.shop.absent(n)}</summary>
+      {children}
+    </details>
   )
 }
 

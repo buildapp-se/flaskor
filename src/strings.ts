@@ -506,6 +506,7 @@ export const S = {
     noNumber: (n: number) => `${n === 1 ? '1 vara' : `${n} varor`} på Önskelistan saknar artikelnummer hos Systembolaget och visas inte här.`,
     empty: 'Inget kvar att köpa på Systembolaget.',
     toWishlist: 'Till Önskelistan',
+    cancel: 'Avbryt',
   },
   unpack: {
     title: 'Packa upp',
