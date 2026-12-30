@@ -602,5 +602,15 @@ Vald efter en jämförelse med Vinquando, Wine Temperatures, Cellarion, InVintor
 - [x] `[P3]` (rättad 2026-12-30) Med tangentbord försvann fokus när man tryckte Byt till 20:35, eftersom knappen försvinner. Nu går det till rubriken. Bara webbläsarkörningen.
 - [ ] `[P3]` `needs-triage` På gång visar bara nästa steg. Den som missar karafferingen 17:00 och öppnar appen 17:20 ser inte där att den skulle ha gjorts, bara i detaljvyn ("passerat").
 - [ ] `[P3]` `needs-triage` Blindprovning: dölj namnen, låt gästerna gissa och sätta betyg, visa sedan svaret. Roligt men sällan använt, och nära det sociala som Flaskor låtit bli.
-- [ ] `[P3]` `needs-triage` Önskelistan i hyllordning efter Kolla lagret, med avbockning rakt in i Packa upp. Nyttigt bara när man står i butiken.
+- [x] `[P3]` (byggt 2026-12-30, se §Handla i butiken) Önskelistan i hyllordning efter Kolla lagret, med avbockning rakt in i Packa upp.
 - Byt foto, foto av kvittot i Packa upp och Exempelkällare kom upp igen i jämförelsen. De står redan ovan som `needs-triage`.
+
+## Handla i butiken, 2026-12-30
+
+Vald efter en jämförelse med Cellarion, Systembolagets app, Cart Companion, Grocery, List Ease och Vinslipp. Lagret per önskad vara, den valda butiken och kassen i Packa upp fanns, men hängde inte ihop: listan stod kvar i prisordning och varje köp krävde ett eget ark.
+
+- [x] `[P2]` (byggt 2026-12-30) Vyn Handla i butiken, se CONTEXT §Flöden. Tester i `src/shop.test.ts`, `src/hash.test.ts` och `src/auth.test.ts` (nyckeln rensas). `shop.mjs` i lanens temp-mapp `forska15-flaskor` mot byggd `dist` med sidans policy, låtsat konto och API, 320, 393 och 1 280 px i Chromium och WebKit: inget hämtas av att öppna vyn, åtta varor ger åtta frågor och högst fyra samtidigt med paus, rätt hyllordning och grupper, avbockning utan att raden flyttas eller byter höjd (från 393 px), omladdning och brutet nät behåller listan och kassen, Packa upp ställer in med rätt antal och pris och Ångra ger tillbaka raderna, butiksbyte mitt i kollen, lämnad vy stannar den, trasigt sparat läge, kontobyte och utloggning rensar, gäst utan anrop, minuttaket, 200 % text, tangentbord, axe 0 fel, tom konsol. Inget anrop gick till Systembolaget.
+- [ ] `[P2]` **Patrik:** prova i en riktig butik: följer stigande hyllnummer vägen man går, och stämmer saldo och hylla?
+- [ ] `[P3]` `needs-triage` Ett långt ord i ett namn på Önskelistan ger sidscroll vid 200 % text på 393 px (37 px med ett påhittat ord på 25 tecken). `.fl-wish__name` saknar `overflow-wrap`. Äldre än idag.
+- [ ] `[P3]` `needs-triage` Smakklockorna (fyllighet, strävhet, fruktsyra, beska) i detaljvyn, hämtade från Systembolaget när flaskan öppnas. Tomt för Caviste och egna rader, och ordervaror kan sakna värden.
+- Exempelkällare, Byt foto, foto av kvittot i Packa upp och Blindprovning kom upp igen i jämförelsen. De står redan ovan som `needs-triage`.

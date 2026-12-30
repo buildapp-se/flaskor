@@ -13,6 +13,7 @@ import { clearLocal, ImportAbortedError, importItems, ImportTooLargeError, local
 import { MENU_KEY } from '../menu.ts'
 import { dropPlans } from '../servingPlans.ts'
 import { currentSession, SessionEndedError } from '../session.ts'
+import { SHOP_KEY } from '../shop.ts'
 import { storage } from '../storage.ts'
 import { useStore } from '../store.tsx'
 import { S } from '../strings.ts'
@@ -352,6 +353,7 @@ function GuestAccount() {
                 dropAllDrafts()
                 dropBag()
                 storage()?.removeItem(MENU_KEY)
+                storage()?.removeItem(SHOP_KEY)
                 dropPlans()
                 setArmed(false)
                 void reload()

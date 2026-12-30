@@ -12,6 +12,7 @@ import { IconAccount, IconAdd, IconBar, IconCellar, IconWishlist, Logo } from '.
 import { useViewScroll } from './scroll.ts'
 import { dropPlans } from './servingPlans.ts'
 import { currentSession } from './session.ts'
+import { SHOP_KEY } from './shop.ts'
 import { storage } from './storage.ts'
 import { StoreProvider, useStore } from './store.tsx'
 import { S } from './strings.ts'
@@ -24,6 +25,7 @@ import { Gate } from './views/Gate.tsx'
 import { Import } from './views/Import.tsx'
 import { Login, Verify } from './views/Login.tsx'
 import { Menu } from './views/Menu.tsx'
+import { Shop } from './views/Shop.tsx'
 import { Toplist } from './views/Toplist.tsx'
 import { Unpack } from './views/Unpack.tsx'
 import { Wishlist } from './views/Wishlist.tsx'
@@ -90,9 +92,10 @@ function SignedIn() {
       try {
         const last = localStorage.getItem(UID_KEY)
         if (last !== uid) localStorage.removeItem(CACHE_KEY)
-        // Vinlistans dolda rader och serveringsplanerna är id:n i ett konto eller hos en gäst: uppladdade flaskor får nya.
+        // Vinlistans dolda rader, serveringsplanerna och saldot i Handla i butiken är id:n i ett konto eller hos en gäst: uppladdade flaskor får nya.
         if (last !== uid || readFlag(GUEST_KEY, 'localStorage')) {
           localStorage.removeItem(MENU_KEY)
+          localStorage.removeItem(SHOP_KEY)
           dropPlans()
         }
         // Utkasten också, men inte en gästs: de följer med in i kontot.
@@ -163,10 +166,10 @@ function Shell() {
     api.me().then((me) => setHousehold(me.household.name), () => setHousehold(null))
   }, [guest])
   useEffect(loadHousehold, [loadHousehold])
-  // Detaljvyn hör till Källaren eller Barskåpet i navigeringen, importen och Packa upp till Lägg till, topplistan till Önskelistan.
-  const active = route.view === 'detail' ? (drinks?.find((d) => d.id === route.id)?.kind === 'spirit' ? 'bar' : 'cellar') : route.view === 'import' || route.view === 'unpack' ? 'add' : route.view === 'toplist' ? 'wishlist' : route.view
+  // Detaljvyn hör till Källaren eller Barskåpet i navigeringen, importen och Packa upp till Lägg till, topplistan och Handla i butiken till Önskelistan.
+  const active = route.view === 'detail' ? (drinks?.find((d) => d.id === route.id)?.kind === 'spirit' ? 'bar' : 'cellar') : route.view === 'import' || route.view === 'unpack' ? 'add' : route.view === 'toplist' || route.view === 'shop' ? 'wishlist' : route.view
   // Fliken och skärmläsarens sidbyte säger vilken vy som är öppen, inte bara "Flaskor" (2026-11-25).
-  const viewTitle = route.view === 'menu' ? null : route.view === 'detail' ? drinks?.find((d) => d.id === route.id)?.name : route.view === 'import' ? S.import.title : route.view === 'unpack' ? S.unpack.title : route.view === 'toplist' ? S.toplist.title : S.nav[route.view]
+  const viewTitle = route.view === 'menu' ? null : route.view === 'detail' ? drinks?.find((d) => d.id === route.id)?.name : route.view === 'import' ? S.import.title : route.view === 'unpack' ? S.unpack.title : route.view === 'toplist' ? S.toplist.title : route.view === 'shop' ? S.shop.title : S.nav[route.view]
   useEffect(() => {
     if (viewTitle === null) return // Vinlistan sätter sin egen rubrik
     document.title = viewTitle ? `${viewTitle} · ${S.appName}` : S.appName
@@ -226,6 +229,7 @@ function Shell() {
         {route.view === 'cellar' && <Cellar />}
         {route.view === 'wishlist' && <Wishlist />}
         {route.view === 'toplist' && <Toplist />}
+        {route.view === 'shop' && <Shop />}
         {route.view === 'bar' && <Bar />}
         {route.view === 'add' && <Add key={route.q} q={route.q} />}
         {route.view === 'import' && <Import />}

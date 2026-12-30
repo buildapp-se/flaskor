@@ -55,6 +55,11 @@ export const IconMinus = () => (
     <path d="M5 10h10" />
   </Icon>
 )
+export const IconCheck = () => (
+  <Icon>
+    <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+  </Icon>
+)
 export const IconExternal = () => (
   <Icon>
     <path d="M8 5h7v7M15 5l-9 9" />

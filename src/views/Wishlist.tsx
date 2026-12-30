@@ -113,10 +113,18 @@ export function Wishlist() {
         <span className="fl-head__count">{S.wishlist.items(wished.length)}</span>
       </div>
 
-      <a className="fl-card fl-toplink" href={PATHS.toplist}>
-        <strong>{S.toplist.link}</strong>
-        <span className="fl-small fl-muted">{S.toplist.linkLead}</span>
-      </a>
+      <div className="fl-toplinks">
+        {checkable > 0 && (
+          <a className="fl-card fl-toplink" href={PATHS.shop}>
+            <strong>{S.shop.title}</strong>
+            <span className="fl-small fl-muted">{S.shop.linkLead}</span>
+          </a>
+        )}
+        <a className="fl-card fl-toplink" href={PATHS.toplist}>
+          <strong>{S.toplist.link}</strong>
+          <span className="fl-small fl-muted">{S.toplist.linkLead}</span>
+        </a>
+      </div>
       {news.length > 0 && (
         <ul className="fl-news" aria-label={S.wishlist.news.label}>
           {news.slice(0, NEWS_MAX).map(({ d, n }) => (

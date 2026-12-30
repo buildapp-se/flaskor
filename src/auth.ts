@@ -4,6 +4,7 @@ import { dropBag } from './bag.ts'
 import { MENU_KEY } from './menu.ts'
 import { dropPlans } from './servingPlans.ts'
 import { endSession } from './session.ts'
+import { SHOP_KEY } from './shop.ts'
 import { storage } from './storage.ts'
 
 /**
@@ -159,7 +160,7 @@ export async function signOutUser(): Promise<void> {
 
 function forgetCellar(): void {
   endSession()
-  for (const key of ['flaskor.drinks', 'flaskor.uid', 'flaskor.importDraft', 'flaskor.formDrafts', MENU_KEY]) storage()?.removeItem(key)
+  for (const key of ['flaskor.drinks', 'flaskor.uid', 'flaskor.importDraft', 'flaskor.formDrafts', MENU_KEY, SHOP_KEY]) storage()?.removeItem(key)
   dropBag()
   dropPlans()
 }

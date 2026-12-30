@@ -12,10 +12,11 @@ export type Route =
   | { view: 'unpack' }
   | { view: 'account' }
   | { view: 'toplist' }
+  | { view: 'shop' }
   | { view: 'menu'; from: 'cellar' | 'bar' }
   | { view: 'detail'; id: number }
 
-export const PATHS = { cellar: '#/', wishlist: '#/onskelistan', bar: '#/barskapet', add: '#/lagg-till', import: '#/importera', unpack: '#/packa-upp', account: '#/konto', toplist: '#/topplistan', menu: '#/vinlistan' } as const
+export const PATHS = { cellar: '#/', wishlist: '#/onskelistan', bar: '#/barskapet', add: '#/lagg-till', import: '#/importera', unpack: '#/packa-upp', account: '#/konto', toplist: '#/topplistan', shop: '#/handla', menu: '#/vinlistan' } as const
 
 export function detailPath(id: number): string {
   return `#/flaska/${id}`
@@ -37,6 +38,7 @@ function parse(hash: string): Route {
   if (hash === PATHS.unpack) return { view: 'unpack' }
   if (hash === PATHS.account) return { view: 'account' }
   if (hash === PATHS.toplist) return { view: 'toplist' }
+  if (hash === PATHS.shop) return { view: 'shop' }
   if (hash === PATHS.menu || hash === menuPath('bar')) return { view: 'menu', from: hash === PATHS.menu ? 'cellar' : 'bar' }
   return { view: 'cellar' }
 }

@@ -2416,6 +2416,128 @@ html:has(.fl-bag__bar) {
   padding: var(--fl-s3);
   text-decoration: none;
 }
+/* Bredvid varandra när båda ryms, i em så stor text staplar dem. */
+.fl-toplinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.4em), 1fr));
+  gap: var(--fl-s2);
+}
+
+/* ── Handla i butiken (2026-12-30) ────────────────────────
+   Hyllnumret är det man läser på armlängds avstånd, resten av raden är tyst. */
+.fl-shop {
+  max-width: 720px;
+}
+.fl-shop__check .fl-btn {
+  width: 100%;
+}
+.fl-shop__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--fl-s2);
+}
+.fl-shop__rows {
+  container-type: inline-size;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fl-shop__row {
+  position: relative;
+}
+.fl-shop__row + .fl-shop__row {
+  border-top: 1px solid var(--fl-line);
+}
+.fl-shop__pick {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 26px 32px minmax(0, 1fr);
+  gap: var(--fl-s3);
+  align-items: center;
+  padding: 12px 14px;
+  text-align: left;
+}
+.fl-shop__pick:focus-visible {
+  outline-offset: -2px;
+}
+.fl-shop__mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--fl-ink-2);
+  border-radius: 50%;
+}
+.fl-shop__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fl-shop__shelf {
+  font-size: 13px;
+  color: var(--fl-ink-2);
+}
+.fl-shop__shelf strong {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: var(--fl-nums);
+  color: var(--fl-ink);
+  /* Ryms numret inte efter ordet Hylla går det ner i ett stycke, inte vid bindestrecket. */
+  display: inline-block;
+  overflow-wrap: anywhere;
+}
+/* Stegarens plats är alltid ledig, så raden inte byter höjd när den bockas av. */
+.fl-shop__name,
+.fl-shop__name + span {
+  padding-right: 124px;
+}
+.fl-shop__name {
+  font: var(--fl-name);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.fl-shop__count {
+  position: absolute;
+  right: 14px;
+  bottom: 8px;
+}
+.fl-shop__pick[aria-pressed='true'] .fl-shop__mark {
+  background: var(--fl-ok);
+  border-color: var(--fl-ok);
+  color: var(--fl-surface);
+}
+.fl-shop__pick[aria-pressed='true'] .fl-shop__name,
+.fl-shop__pick[aria-pressed='true'] .fl-shop__shelf strong {
+  color: var(--fl-ink-2);
+}
+.fl-shop__pick[aria-pressed='true'] .fl-bottle {
+  opacity: 0.5;
+}
+/* Smal skärm eller stor text: stegaren får en egen rad i stället för att klämma namnet. */
+@container (max-width: 22em) {
+  .fl-shop__name,
+  .fl-shop__name + span {
+    padding-right: 0;
+  }
+  .fl-shop__count {
+    position: static;
+    margin: 0 14px 12px 96px;
+  }
+}
+.fl-shop__absent summary {
+  padding: 12px 4px;
+  cursor: pointer;
+  color: var(--fl-ink-2);
+}
+.fl-shop__bar {
+  border-radius: var(--fl-r-md);
+  border-top: 0;
+  box-shadow: var(--fl-shadow);
+}
+.fl-shop__bar .fl-btn {
+  text-decoration: none;
+}
 
 /* ── Vinlistan (2026-12-29) ───────────────────────────────
    Hemmets flaskor som en restaurangs vinlista. Bara typografi: inga kort, linjer eller piller. */

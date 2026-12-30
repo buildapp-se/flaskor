@@ -39,6 +39,7 @@ describe('hash-routing', () => {
       unpack: '#/packa-upp',
       account: '#/konto',
       toplist: '#/topplistan',
+      shop: '#/handla',
       menu: '#/vinlistan',
     })
     expect(detailPath(12)).toBe('#/flaska/12')
@@ -50,6 +51,9 @@ describe('hash-routing', () => {
 
     navigate('#/topplistan')
     expect(useRoute()).toEqual({ view: 'toplist' })
+
+    navigate('#/handla')
+    expect(useRoute()).toEqual({ view: 'shop' })
 
     navigate('#/onskelistan')
     expect(useRoute()).toEqual({ view: 'wishlist' })
