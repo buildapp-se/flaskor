@@ -23,6 +23,11 @@ export function checkedAt(iso: string): string {
   return `${dayMonth(iso)} ${d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}`
 }
 
+/** "19:00" i webbläsarens tid, samma form som tidsfältet visar. */
+export function clock(at: number): string {
+  return new Date(at).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
+}
+
 /** "12,5 %": decimalkomma, hårt mellanslag före procenttecknet. */
 export function pct(value: number): string {
   return `${String(value).replace('.', ',')}${NBSP}%`

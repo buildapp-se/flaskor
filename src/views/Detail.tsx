@@ -5,6 +5,7 @@ import { windowState } from '../../shared/window.ts'
 import { DraftOffer } from '../components/DraftOffer.tsx'
 import { Locked } from '../components/Locked.tsx'
 import { Pill } from '../components/Pill.tsx'
+import { Serving } from '../components/Serving.tsx'
 import { Stock } from '../components/Stock.tsx'
 import { Tastings } from '../components/Tastings.tsx'
 import { dropDraft, editKey, findDraft, saveDraft } from '../draft.ts'
@@ -155,6 +156,8 @@ export function Detail({ id }: { id: number }) {
             <Fact label={S.detail.food} value={drink.food} />
             <Fact label={S.detail.alcohol} value={drink.alcohol !== null ? pct(drink.alcohol) : null} />
           </div>
+
+          <Serving drink={drink} />
 
           {drink.taste && (
             <div className="fl-stack-8">

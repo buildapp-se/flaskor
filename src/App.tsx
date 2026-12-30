@@ -10,6 +10,7 @@ import { valueOf } from './sort.ts'
 import { PATHS, useRoute } from './hash.ts'
 import { IconAccount, IconAdd, IconBar, IconCellar, IconWishlist, Logo } from './icons.tsx'
 import { useViewScroll } from './scroll.ts'
+import { dropPlans } from './servingPlans.ts'
 import { currentSession } from './session.ts'
 import { storage } from './storage.ts'
 import { StoreProvider, useStore } from './store.tsx'
@@ -89,8 +90,11 @@ function SignedIn() {
       try {
         const last = localStorage.getItem(UID_KEY)
         if (last !== uid) localStorage.removeItem(CACHE_KEY)
-        // Vinlistans dolda rader är id:n i ett konto eller hos en gäst: uppladdade flaskor får nya.
-        if (last !== uid || readFlag(GUEST_KEY, 'localStorage')) localStorage.removeItem(MENU_KEY)
+        // Vinlistans dolda rader och serveringsplanerna är id:n i ett konto eller hos en gäst: uppladdade flaskor får nya.
+        if (last !== uid || readFlag(GUEST_KEY, 'localStorage')) {
+          localStorage.removeItem(MENU_KEY)
+          dropPlans()
+        }
         // Utkasten också, men inte en gästs: de följer med in i kontot.
         if (last !== null && last !== uid) {
           localStorage.removeItem('flaskor.importDraft')

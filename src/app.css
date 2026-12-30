@@ -1423,6 +1423,7 @@ p {
 }
 .fl-detail__pillrow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--fl-s3);
 }
@@ -2605,6 +2606,157 @@ html:has(.fl-bag__bar) {
   }
 }
 
+/* ── Servera (2026-12-30) ─────────────────────────────── */
+/* En tidtabell: klockslagen i rubriktypsnittet är det man läser av från köksbänken, resten är lugnt. */
+.fl-serving {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fl-s4);
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--fl-line);
+}
+.fl-serving h2,
+.fl-ongoing h2 {
+  margin: 0;
+}
+.fl-serving h2:focus {
+  outline: none;
+}
+.fl-serving__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--fl-s4) var(--fl-s5);
+}
+.fl-serving__form .fl-field,
+.fl-serving__form .fl-input {
+  max-width: 100%;
+}
+.fl-serving__form .fl-input {
+  width: auto;
+  min-width: 128px;
+}
+.fl-serving .fl-seg {
+  align-self: flex-start;
+}
+.fl-serving .fl-seg button {
+  height: auto;
+  min-height: 46px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+.fl-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--fl-s2) var(--fl-s4);
+  padding: var(--fl-s2) 0;
+}
+.fl-steps li {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: baseline;
+}
+.fl-steps__time,
+.fl-ongoing__time {
+  font-family: var(--fl-font-serif);
+  font-size: 26px;
+  /* Typsnittet finns bara i en vikt: fetstil ritades konstgjort och blev grötigt. */
+  font-weight: 400;
+  line-height: 1.2;
+  font-variant-numeric: var(--fl-nums);
+}
+.fl-steps__note {
+  margin-left: var(--fl-s2);
+  font-size: 13px;
+  color: var(--fl-ink-2);
+}
+.fl-steps [data-state='passed'] {
+  color: var(--fl-ink-2);
+}
+.fl-steps [data-state='current'] {
+  color: var(--fl-accent);
+  font-weight: 600;
+}
+.fl-steps [data-state='current'] .fl-steps__note {
+  color: inherit;
+}
+.fl-serving__late {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fl-s3);
+  padding: var(--fl-s3) var(--fl-s4);
+  border-radius: var(--fl-r-sm);
+  background: var(--fl-soon-tint);
+}
+.fl-serving__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fl-s2) var(--fl-s4);
+}
+.fl-serving__small {
+  max-width: 560px;
+  font-size: 13px;
+  color: var(--fl-ink-2);
+}
+.fl-serving__small p + p {
+  margin-top: var(--fl-s1);
+}
+
+/* På gång i Källaren: samma klockslag, en rad per flaska. */
+.fl-ongoing {
+  padding: var(--fl-s4) var(--fl-s4) var(--fl-s2);
+}
+.fl-ongoing ul {
+  list-style: none;
+  margin: var(--fl-s1) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  column-gap: var(--fl-s4);
+}
+.fl-ongoing li,
+.fl-ongoing a {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+.fl-ongoing li + li {
+  border-top: 1px solid var(--fl-line);
+}
+.fl-ongoing a {
+  align-items: baseline;
+  min-height: var(--fl-touch);
+  padding: var(--fl-s2) 0;
+  color: inherit;
+  text-decoration: none;
+}
+.fl-ongoing__when,
+.fl-ongoing__what {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.fl-ongoing__step {
+  font-weight: 500;
+}
+.fl-ongoing__name {
+  font-size: 13px;
+  color: var(--fl-ink-2);
+}
+.fl-ongoing__left {
+  font-size: 13px;
+  color: var(--fl-accent);
+  font-weight: 500;
+  font-variant-numeric: var(--fl-nums);
+}
+
 @page vinlista {
   margin: 18mm;
 }
@@ -2688,7 +2840,8 @@ html:has(.fl-bag__bar) {
     border: 1px solid ButtonText;
   }
   .fl-chip[aria-pressed='true'],
-  .fl-menu__bar .fl-seg button[aria-pressed='true'] {
+  .fl-menu__bar .fl-seg button[aria-pressed='true'],
+  .fl-serving .fl-seg button[aria-pressed='true'] {
     /* Webbläsaren lägger annars en egen platta bakom texten, i samma färg som texten. */
     forced-color-adjust: none;
     background: Highlight;

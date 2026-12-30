@@ -11,6 +11,7 @@ import { download, exportName, parseExport, toCsv, toJson } from '../export.ts'
 import { dropAllDrafts } from '../draft.ts'
 import { clearLocal, ImportAbortedError, importItems, ImportTooLargeError, localCount, localExport, uploadLocal } from '../local.ts'
 import { MENU_KEY } from '../menu.ts'
+import { dropPlans } from '../servingPlans.ts'
 import { currentSession, SessionEndedError } from '../session.ts'
 import { storage } from '../storage.ts'
 import { useStore } from '../store.tsx'
@@ -351,6 +352,7 @@ function GuestAccount() {
                 dropAllDrafts()
                 dropBag()
                 storage()?.removeItem(MENU_KEY)
+                dropPlans()
                 setArmed(false)
                 void reload()
               }}

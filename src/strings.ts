@@ -122,7 +122,7 @@ export const S = {
     'Inloggningen sköts av Google Firebase. Dina flaskor ligger i en databas hos Cloudflare i Europa, och Cloudflare sparar tekniska loggar i några dagar.',
     'När du söker eller lägger till skickas namnet eller artikelnumret till Systembolaget, Vivino eller Caviste för att hämta pris och bakgrund. En streckkod slås upp hos Open Food Facts.',
     'Ett foto av en etikett skickas till Googles AI-tjänst Gemini för att läsas och sparas inte hos Flaskor. Enligt Googles villkor för Europa används det inte för att träna eller förbättra deras produkter, men Google kan spara det en begränsad tid för att upptäcka missbruk. Fota inget annat än flaskan.',
-    'Webbläsaren sparar senaste listan och dina vyval, så appen fungerar utan nät.',
+    'Webbläsaren sparar senaste listan, dina vyval och planer för servering, så appen fungerar utan nät.',
     'Kopplar du Sipdeck under Konto får det Sipdeck-konto du godkänner läsa vilka flaskor som finns hemma (namn, sort och ursprung), tills du eller någon i hushållet kopplar från. Kontots e-postadress visas för hushållet.',
     'Radera kontot under Konto, så försvinner allt ovan hos Flaskor.',
     'Utan konto sparas det du lägger in bara i webbläsaren och skickas ingenstans, utom uppslagen ovan.',
@@ -386,6 +386,46 @@ export const S = {
     failed: 'Lagret gick inte att hämta.',
     failedSome: (n: number, of: number) => `Lagret gick inte att hämta för ${n} av ${of}. Försök igen.`,
     hint: 'Saldot kommer från Systembolaget och kan ligga någon timme efter.',
+  },
+  // Servera (src/serving.ts). `it` är flaskan, eller karaffen efter karafferingen.
+  servingPlan: {
+    title: 'Servera',
+    ongoing: 'På gång',
+    at: 'På bordet kl.',
+    from: 'Flaskan står i',
+    place: { room: 'Rummet', fridge: 'Kylen' },
+    steps: {
+      in: (it: string) => `Ställ ${it} i kylen`,
+      out: (it: string) => `Ta ut ${it} ur kylen`,
+      freezer: (it: string) => `Ställ ${it} i frysen`,
+      decant: () => 'Karaffera',
+      decantIn: () => 'Karaffera och ställ karaffen i kylen',
+      decantOut: () => 'Ta ut ur kylen och karaffera',
+      serve: () => 'Servera',
+      serveOut: () => 'Ta ut ur kylen och servera',
+    } satisfies Record<string, (it: string) => string>,
+    now: 'nu',
+    passed: 'passerat',
+    left: (minutes: number) => {
+      if (minutes === 0) return 'nu'
+      const m = Math.abs(minutes)
+      const text = [m >= 60 ? `${Math.floor(m / 60)} h` : '', m % 60 ? `${m % 60} min` : ''].filter(Boolean).join(' ')
+      return minutes > 0 ? `om ${text}` : `för ${text} sedan`
+    },
+    tomorrow: 'i morgon',
+    servedOn: (day: string) => `Gäller ${day}`,
+    late: (wanted: string, earliest: string) => `Hinner inte till ${wanted}. Klar tidigast ${earliest}.`,
+    ice: 'Bråttom? En bunke med hälften vatten och hälften is kyler också.',
+    moveTo: (time: string) => `Byt till ${time}`,
+    start: 'Starta planen',
+    change: 'Ändra tiden',
+    saveTime: 'Spara tiden',
+    remove: 'Ta bort planen',
+    guide: 'Flaskan saknar egen temperatur, så planen följer Systembolagets riktvärde.',
+    /** Före länken, länken, efter länken. */
+    advice: ['Tiderna följer ', 'Systembolagets råd', ' och är ungefärliga.'],
+    adviceOut: [' Timmen ur kylen är ett råd från ', 'Boston University', '.'],
+    silent: 'Flaskor påminner inte med ljud eller notis. Planen syns i Källaren på den här enheten.',
   },
   menu: {
     open: 'Vinlista',

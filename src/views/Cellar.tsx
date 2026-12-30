@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Drink, DrinkPatch } from '../../shared/types.ts'
 import { DrinkRow } from '../components/DrinkRow.tsx'
 import { MenuLink } from '../components/MenuLink.tsx'
+import { ServingCard } from '../components/Serving.tsx'
 import { Shelf } from '../components/Shelf.tsx'
 import { dueGroups, isDue } from '../due.ts'
 import { kr } from '../format.ts'
@@ -93,6 +94,7 @@ export function Cellar() {
         </span>
         <MenuLink from="cellar" />
       </div>
+      <ServingCard />
 
       <div className="fl-toolbar">
         <label className="fl-search">

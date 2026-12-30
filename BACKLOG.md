@@ -588,3 +588,13 @@ Vald efter en jämförelse med CellarTracker, InVintory, Cellarion, Home Bar Her
 - [ ] `[P3]` `needs-triage` Knappen i Källaren öppnar alltid Allt, också när man förra gången valde Källaren i listan. Den som aldrig vill visa spriten väljer om varje gång.
 - [ ] `[P3]` `needs-triage` Mörkt läge för kvällsbruk. Rör varje vy och går emot beslut 8 (ljust och luftigt), så det kräver Patriks ja.
 - Byt foto, Exempelkällare, foto av kvittot i Packa upp, och Ångra med stjärnrad efter Drack en kom upp igen i jämförelsen. De står redan ovan som `needs-triage`.
+
+## Servera, 2026-12-30
+
+Vald efter en jämförelse med Vinquando, Wine Temperatures, Cellarion, InVintory, CellarTracker, Oeni och Wine Cellar. Serveringstemperatur och karaffering fanns på raderna men stod bara som två siffror.
+
+- [x] `[P2]` (byggt 2026-12-30) Servera i detaljvyn och På gång i Källaren, se CONTEXT §Flöden och §Vyer. Tester i `src/serving.test.ts` och `src/servingPlans.test.ts`. `serv.mjs` i lanens temp-mapp `forska12-flaskor` mot byggd `dist` med sidans policy och fast klocka, i Chromium och WebKit på 320, 393 och 1 280 px, gästläge och låtsat konto: Barolo ger 17:00, 18:30 och 19:00, ett vitt på 10 grader med två timmars karaff ger ett steg 17:00 och servering 19:00, Kylen byter stegen, planen överlever omladdning, syns i Källaren, går från "om 25 min" till "nu", och är borta efter Ta bort planen, Rensa lokal data, gäst till konto, kontobyte och utloggning. Inget i Vinlistan, på sprit eller på önskade rader. Tryckytor minst 44 px, ingen sidscroll (inte heller vid 200 % text), tangentbord, axe inget nytt fel, tom konsol. Källaren utan plan är byte för byte samma skärmbild som live före ändringen (Chromium, tre bredder).
+- [x] `[P3]` (rättad 2026-12-30) Detaljvyn gick att rulla 32 px i sidled på 320 px vid 200 % text, eftersom "År 2 av 8" inte bröts under pillret. Sett live före, borta efter.
+- [ ] `[P3]` `needs-triage` Blindprovning: dölj namnen, låt gästerna gissa och sätta betyg, visa sedan svaret. Roligt men sällan använt, och nära det sociala som Flaskor låtit bli.
+- [ ] `[P3]` `needs-triage` Önskelistan i hyllordning efter Kolla lagret, med avbockning rakt in i Packa upp. Nyttigt bara när man står i butiken.
+- Byt foto, foto av kvittot i Packa upp och Exempelkällare kom upp igen i jämförelsen. De står redan ovan som `needs-triage`.

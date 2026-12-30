@@ -2,6 +2,7 @@ import { FIREBASE } from './config.ts'
 import { UnauthorizedError } from '../shared/errors.ts'
 import { dropBag } from './bag.ts'
 import { MENU_KEY } from './menu.ts'
+import { dropPlans } from './servingPlans.ts'
 import { endSession } from './session.ts'
 import { storage } from './storage.ts'
 
@@ -160,6 +161,7 @@ function forgetCellar(): void {
   endSession()
   for (const key of ['flaskor.drinks', 'flaskor.uid', 'flaskor.importDraft', 'flaskor.formDrafts', MENU_KEY]) storage()?.removeItem(key)
   dropBag()
+  dropPlans()
 }
 
 /**
